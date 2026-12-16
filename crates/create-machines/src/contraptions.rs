@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use create_kinetics::{Pos, contraption::PlannedBlock};
+use create_kinetics::{Pos, contraption::{MAX_CONTRAPTION_BLOCKS, PlannedBlock}};
 
 /// Minimal server-world operations needed to relocate a set of block states.
 pub trait BlockWorld {
@@ -22,6 +22,8 @@ pub trait BlockWorld {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CommitError {
     Empty,
+    TooManyBlocks,
+    AirStateInPlan,
     DuplicateSource,
     DuplicateDestination,
     SourceChanged { position: Pos, expected: u32, actual: u32 },
@@ -47,6 +49,12 @@ pub fn commit(
 ) -> Result<(), CommitError> {
     if blocks.is_empty() {
         return Err(CommitError::Empty);
+    }
+    if blocks.len() > MAX_CONTRAPTION_BLOCKS {
+        return Err(CommitError::TooManyBlocks);
+    }
+    if blocks.iter().any(|block| block.state_id == air_state_id) {
+        return Err(CommitError::AirStateInPlan);
     }
 
     let mut sources = BTreeSet::new();
@@ -221,6 +229,19 @@ mod tests {
         ).unwrap_err();
         assert!(matches!(error, CommitError::WriteFailed { rollback_failures, .. } if rollback_failures.is_empty()));
         assert_eq!(world.blocks, before);
+    }
+
+    #[test]
+    fn rejects_unbounded_or_air_only_plans_before_world_reads() {
+        let mut world = FakeWorld::default();
+        assert_eq!(commit(&mut world, &[], 0), Err(CommitError::Empty));
+        assert_eq!(
+            commit(&mut world, &[block([0,0,0], [1,0,0], 0)], 0),
+            Err(CommitError::AirStateInPlan)
+        );
+        let oversized = vec![block([0,0,0], [1,0,0], 1); MAX_CONTRAPTION_BLOCKS + 1];
+        assert_eq!(commit(&mut world, &oversized, 0), Err(CommitError::TooManyBlocks));
+        assert_eq!(world.writes, 0);
     }
 
     #[test]
