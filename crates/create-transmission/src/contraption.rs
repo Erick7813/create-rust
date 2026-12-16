@@ -48,6 +48,7 @@ pub enum PlanError {
     CoordinateOverflow,
     DestinationOverlap,
     Obstructed,
+    StateTransformFailed,
 }
 
 /// Build a complete destination plan without mutating the world.
@@ -59,6 +60,21 @@ pub fn plan(
     blocks: &[BlockSnapshot],
     transform: Transform,
     occupied: &BTreeSet<Pos>,
+) -> Result<Vec<PlannedBlock>, PlanError> {
+    plan_with_state_transform(blocks, transform, occupied, |state_id, _, _| Some(state_id))
+}
+
+/// Build a plan while letting the host rotate each block's state properties.
+///
+/// Geometry stays independent from Horizon's registry. The callback receives
+/// the original state ID, rotation axis and normalized quarter-turn count and
+/// returns the host's rotated state ID. Return None when a state cannot be
+/// represented after rotation; the whole plan is rejected before mutation.
+pub fn plan_with_state_transform(
+    blocks: &[BlockSnapshot],
+    transform: Transform,
+    occupied: &BTreeSet<Pos>,
+    mut rotate_state: impl FnMut(u32, Axis, i8) -> Option<u32>,
 ) -> Result<Vec<PlannedBlock>, PlanError> {
     if blocks.is_empty() {
         return Err(PlanError::Empty);
@@ -113,10 +129,12 @@ pub fn plan(
         if occupied.contains(&destination) && !sources.contains(&destination) {
             return Err(PlanError::Obstructed);
         }
+        let state_id = rotate_state(block.state_id, transform.axis, turns)
+            .ok_or(PlanError::StateTransformFailed)?;
         result.push(PlannedBlock {
             source: block.position,
             destination,
-            state_id: block.state_id,
+            state_id,
         });
     }
 
@@ -150,6 +168,34 @@ mod tests {
             axis,
             quarter_turns,
         }
+    }
+
+    #[test]
+    fn host_state_transform_runs_before_a_plan_can_be_committed() {
+        let blocks = [block([1, 0, 0], 17)];
+        let result = plan_with_state_transform(
+            &blocks,
+            transform(Axis::Y, 1),
+            &BTreeSet::new(),
+            |state, axis, turns| {
+                assert_eq!(axis, Axis::Y);
+                assert_eq!(turns, 1);
+                Some(state + 100)
+            },
+        ).unwrap();
+        assert_eq!(result[0].state_id, 117);
+    }
+
+    #[test]
+    fn unrepresentable_rotated_state_rejects_the_whole_plan() {
+        let blocks = [block([1, 0, 0], 17)];
+        let result = plan_with_state_transform(
+            &blocks,
+            transform(Axis::Y, 1),
+            &BTreeSet::new(),
+            |_, _, _| None,
+        );
+        assert_eq!(result, Err(PlanError::StateTransformFailed));
     }
 
     #[test]
