@@ -187,15 +187,16 @@ pub fn validate_full_plan(plan:&FullTransferPlan)->Result<(),FullPlanError>{
     let mut src=BTreeSet::new();let mut dst=BTreeSet::new();
     for be in &plan.block_entities{
         if be.snapshot.payload.len()>1_048_576{return Err(FullPlanError::PayloadTooLarge);}
+        if be.snapshot.type_id.is_empty(){return Err(FullPlanError::MissingBlockEntitySnapshot);}
         if !src.insert(be.source)||!dst.insert(be.destination){return Err(FullPlanError::DuplicateBlockEntity);}
         if be.snapshot.position!=be.source{return Err(FullPlanError::MissingBlockEntitySnapshot);}
         if !plan.blocks.iter().any(|b|b.source==be.source&&b.destination==be.destination){return Err(FullPlanError::BlockEntityOutsideStructure);}
     }
     let mut ids=BTreeSet::new();
     for e in &plan.entities{
-        if !ids.insert(e.before.id.clone())||e.before.id!=e.after.id{return Err(FullPlanError::DuplicateEntity);}
+        if e.before.id.is_empty()||!ids.insert(e.before.id.clone())||e.before.id!=e.after.id{return Err(FullPlanError::DuplicateEntity);}
         if e.before.payload.len()>1_048_576||e.after.payload.len()>1_048_576{return Err(FullPlanError::PayloadTooLarge);}
-        if e.after.position.iter().chain(e.after.velocity.iter()).any(|v|!v.is_finite())||!e.after.yaw.is_finite()||!e.after.pitch.is_finite(){return Err(FullPlanError::InvalidEntityTransform);}
+        if e.before.position.iter().chain(e.before.velocity.iter()).chain(e.after.position.iter()).chain(e.after.velocity.iter()).any(|v|!v.is_finite())||!e.before.yaw.is_finite()||!e.before.pitch.is_finite()||!e.after.yaw.is_finite()||!e.after.pitch.is_finite()||e.before.type_id.is_empty()||e.after.type_id.is_empty(){return Err(FullPlanError::InvalidEntityTransform);}
     }
     Ok(())
 }
