@@ -279,6 +279,28 @@ mod tests {
         }
     }
 
+    #[test]
+    fn bearing_rotation_plans_around_the_stationary_mount() {
+        use super::super::kinetics::contraption::BlockSnapshot;
+        let mount = bearing_mount([0, 0, 0], BearingFacing::East).unwrap();
+        let blocks = [BlockSnapshot {
+            position: [0, 1, 0],
+            state_id: 17,
+        }];
+        let plan = plan_bearing_rotation(
+            &blocks,
+            mount,
+            1,
+            [0, 0, 0],
+            &BTreeSet::new(),
+            |state, _, _| Some(state),
+        )
+        .unwrap();
+        assert_eq!(plan[0].source, [0, 1, 0]);
+        assert_eq!(plan[0].destination, [0, 0, 1]);
+        assert_eq!(plan[0].state_id, 17);
+    }
+
     impl super::super::kinetics::capture::CaptureWorld for FakeWorld {
         fn get_block(&self, position: Pos) -> Result<Option<u32>, String> {
             Ok(Some(*self.blocks.get(&position).unwrap_or(&0)))
