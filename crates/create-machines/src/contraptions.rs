@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use create_kinetics::{Pos, contraption::{MAX_CONTRAPTION_BLOCKS, PlannedBlock}};
+use super::kinetics::{Pos, contraption::{MAX_CONTRAPTION_BLOCKS, PlannedBlock}};
 
 /// Minimal server-world operations needed to relocate a set of block states.
 pub trait BlockWorld {
