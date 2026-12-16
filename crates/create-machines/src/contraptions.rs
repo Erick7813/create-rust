@@ -250,6 +250,29 @@ mod tests {
         }
     }
 
+    impl super::super::kinetics::capture::CaptureWorld for FakeWorld {
+        fn get_block(&self, position: Pos) -> Result<Option<u32>, String> {
+            Ok(Some(*self.blocks.get(&position).unwrap_or(&0)))
+        }
+    }
+
+    #[test]
+    fn capture_bearing_starts_in_front_and_keeps_bearing_stationary() {
+        use super::super::kinetics::Axis;
+        let mount = bearing_mount([0, 0, 0], BearingFacing::East).unwrap();
+        let mut world = FakeWorld::default();
+        world.blocks.insert([0, 0, 0], 90); // bearing
+        world.blocks.insert([1, 0, 0], 11);
+        world.blocks.insert([2, 0, 0], 12);
+        let captured = capture_bearing(&world, mount, 0, |state| state != 90).unwrap();
+        assert_eq!(
+            captured.iter().map(|b| (b.position, b.state_id)).collect::<Vec<_>>(),
+            vec![([1, 0, 0], 11), ([2, 0, 0], 12)]
+        );
+        assert_eq!(mount.rotation_axis, Axis::X);
+        assert_eq!(world.blocks.get(&[0, 0, 0]), Some(&90));
+    }
+
     #[test]
     fn bearing_mount_rejects_coordinate_overflow() {
         
