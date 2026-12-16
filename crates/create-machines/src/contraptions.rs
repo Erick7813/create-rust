@@ -16,10 +16,13 @@ use super::kinetics::{Pos, contraption::{MAX_CONTRAPTION_BLOCKS, PlannedBlock}};
 /// adjacent block in that direction is the first candidate structure block;
 /// the bearing itself remains stationary and is the rotation pivot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BearingFacing { East, West, Up, Down, South, North }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BearingMount {
     pub bearing: Pos,
     pub assembly_seed: Pos,
-    pub facing: super::kinetics::Face,
+    pub facing: BearingFacing,
     pub rotation_axis: super::kinetics::Axis,
 }
 
@@ -35,15 +38,15 @@ pub enum BearingMountError {
 /// keep the bearing out of the movable-state predicate.
 pub fn bearing_mount(
     bearing: Pos,
-    facing: super::kinetics::Face,
+    facing: BearingFacing,
 ) -> Result<BearingMount, BearingMountError> {
     let direction = match facing {
-        super::kinetics::Face::East => [1, 0, 0],
-        super::kinetics::Face::West => [-1, 0, 0],
-        super::kinetics::Face::Up => [0, 1, 0],
-        super::kinetics::Face::Down => [0, -1, 0],
-        super::kinetics::Face::South => [0, 0, 1],
-        super::kinetics::Face::North => [0, 0, -1],
+        BearingFacing::East => [1, 0, 0],
+        BearingFacing::West => [-1, 0, 0],
+        BearingFacing::Up => [0, 1, 0],
+        BearingFacing::Down => [0, -1, 0],
+        BearingFacing::South => [0, 0, 1],
+        BearingFacing::North => [0, 0, -1],
     };
     let assembly_seed = [
         bearing[0].checked_add(direction[0]).ok_or(BearingMountError::CoordinateOverflow)?,
@@ -54,7 +57,11 @@ pub fn bearing_mount(
         bearing,
         assembly_seed,
         facing,
-        rotation_axis: facing.axis(),
+        rotation_axis: match facing {
+            BearingFacing::East | BearingFacing::West => super::kinetics::Axis::X,
+            BearingFacing::Up | BearingFacing::Down => super::kinetics::Axis::Y,
+            BearingFacing::South | BearingFacing::North => super::kinetics::Axis::Z,
+        },
     })
 }
 
@@ -226,14 +233,14 @@ mod tests {
 
     #[test]
     fn bearing_mount_points_to_adjacent_structure_and_uses_facing_axis() {
-        use super::super::kinetics::{Axis, Face};
+        use super::super::kinetics::Axis;
         let cases = [
-            (Face::East, [5, 4, 3], Axis::X),
-            (Face::West, [3, 4, 3], Axis::X),
-            (Face::Up, [4, 5, 3], Axis::Y),
-            (Face::Down, [4, 3, 3], Axis::Y),
-            (Face::South, [4, 4, 4], Axis::Z),
-            (Face::North, [4, 4, 2], Axis::Z),
+            (BearingFacing::East, [5, 4, 3], Axis::X),
+            (BearingFacing::West, [3, 4, 3], Axis::X),
+            (BearingFacing::Up, [4, 5, 3], Axis::Y),
+            (BearingFacing::Down, [4, 3, 3], Axis::Y),
+            (BearingFacing::South, [4, 4, 4], Axis::Z),
+            (BearingFacing::North, [4, 4, 2], Axis::Z),
         ];
         for (facing, seed, axis) in cases {
             let mount = bearing_mount([4, 4, 3], facing).unwrap();
@@ -245,9 +252,9 @@ mod tests {
 
     #[test]
     fn bearing_mount_rejects_coordinate_overflow() {
-        use super::super::kinetics::Face;
+        
         assert_eq!(
-            bearing_mount([i32::MAX, 0, 0], Face::East),
+            bearing_mount([i32::MAX, 0, 0], BearingFacing::East),
             Err(BearingMountError::CoordinateOverflow)
         );
     }
