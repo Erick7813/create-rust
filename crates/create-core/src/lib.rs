@@ -323,16 +323,11 @@ pub fn rotate_block_properties(
     }
 
     if let Some(value) = properties.get("hinge") {
-        if axis != Axis::Y {
+        // Hinge is relative to the block's facing. A rigid rotation preserves
+        // handedness; only validate it here and reject unsupported tilts.
+        if axis != Axis::Y || !matches!(value.as_str(), "left" | "right") {
             return None;
         }
-        let next = match value.as_str() {
-            "left" if turns % 2 == 1 => "right",
-            "right" if turns % 2 == 1 => "left",
-            "left" | "right" => value.as_str(),
-            _ => return None,
-        };
-        result.insert("hinge".into(), next.into());
     }
 
     // Cardinal connection properties (fences, panes, redstone, walls, etc.)
@@ -518,7 +513,7 @@ mod tests {
         ]);
         let rotated = rotate_block_properties(&properties, Axis::Y, 1).unwrap();
         assert_eq!(rotated["rotation"], "10");
-        assert_eq!(rotated["hinge"], "right");
+        assert_eq!(rotated["hinge"], "left");
     }
 
     #[test]
