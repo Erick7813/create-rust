@@ -114,6 +114,38 @@ pub(super) fn rotate_state_id(
     };
     game.pack.assets.registry.resolve(&descriptor).ok().map(|id| id.0)
 }
+/// Read-only bridge from the contraption capture API to loaded Horizon chunks.
+/// Missing chunks are reported as unavailable instead of being mistaken for air.
+struct HorizonCaptureWorld<'a, 'g> {
+    game: &'a Game<'g>,
+}
+impl transmission::capture::CaptureWorld for HorizonCaptureWorld<'_, '_> {
+    fn get_block(&self, position: Pos) -> std::result::Result<Option<u32>, String> {
+        let chunk_key = (position[0] >> 4, position[2] >> 4);
+        if !self.game.world.chunks.contains_key(&chunk_key) {
+            return Ok(None);
+        }
+        Ok(Some(self.game.world.block(position[0], position[1], position[2]).0))
+    }
+}
+
+/// Capture a bearing's connected structure from currently loaded world data.
+/// This is preview-only: it never writes blocks or changes the bearing.
+pub(super) fn capture_bearing_preview(
+    game: &Game<'_>,
+    bearing_position: [i32; 3],
+    air_state_id: u32,
+    can_move: impl FnMut(u32) -> bool,
+) -> Option<std::result::Result<Vec<transmission::contraption::BlockSnapshot>, transmission::capture::CaptureError>> {
+    let mount = mechanical_bearing_mount(game, bearing_position)?;
+    let world = HorizonCaptureWorld { game };
+    Some(machines::contraptions::capture_bearing(
+        &world,
+        mount,
+        air_state_id,
+        can_move,
+    ))
+}
 pub(super) fn remember_hit(hit: Option<&Hit>) {
     HIT_FACE.with(|f| f.set(hit.map(|h| (h.pos, face(h.face)))));
 }
