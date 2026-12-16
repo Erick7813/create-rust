@@ -237,6 +237,127 @@ impl Network {
         }
     }
 }
+/// Rotate the orientation-bearing properties understood by this runtime.
+///
+/// Returns None for malformed or unsupported orientation values. Callers should
+/// reject the entire contraption plan when this happens; silently retaining an
+/// unknown directional property would create blocks with incorrect behavior.
+pub fn rotate_block_properties(
+    properties: &BTreeMap<String, String>,
+    axis: Axis,
+    quarter_turns: i32,
+) -> Option<BTreeMap<String, String>> {
+    let turns = quarter_turns.rem_euclid(4);
+    let mut result = properties.clone();
+    if turns == 0 {
+        return Some(result);
+    }
+
+    let rotate_vector = |mut v: [i32; 3]| {
+        for _ in 0..turns {
+            v = match axis {
+                Axis::X => [v[0], -v[2], v[1]],
+                Axis::Y => [v[2], v[1], -v[0]],
+                Axis::Z => [-v[1], v[0], v[2]],
+            };
+        }
+        v
+    };
+    let vector_for = |value: &str| -> Option<[i32; 3]> {
+        Some(match value {
+            "east" => [1, 0, 0],
+            "west" => [-1, 0, 0],
+            "up" => [0, 1, 0],
+            "down" => [0, -1, 0],
+            "south" => [0, 0, 1],
+            "north" => [0, 0, -1],
+            _ => return None,
+        })
+    };
+    let name_for = |v: [i32; 3]| -> Option<&'static str> {
+        Some(match v {
+            [1, 0, 0] => "east",
+            [-1, 0, 0] => "west",
+            [0, 1, 0] => "up",
+            [0, -1, 0] => "down",
+            [0, 0, 1] => "south",
+            [0, 0, -1] => "north",
+            _ => return None,
+        })
+    };
+
+    if let Some(value) = properties.get("axis") {
+        let vector = match value.as_str() {
+            "x" => [1, 0, 0],
+            "y" => [0, 1, 0],
+            "z" => [0, 0, 1],
+            _ => return None,
+        };
+        let rotated = rotate_vector(vector);
+        let next = match rotated {
+            [1, 0, 0] | [-1, 0, 0] => "x",
+            [0, 1, 0] | [0, -1, 0] => "y",
+            [0, 0, 1] | [0, 0, -1] => "z",
+            _ => return None,
+        };
+        result.insert("axis".into(), next.into());
+    }
+
+    if let Some(value) = properties.get("facing") {
+        let rotated = rotate_vector(vector_for(value)?);
+        result.insert("facing".into(), name_for(rotated)?.into());
+    }
+
+    if let Some(value) = properties.get("rotation") {
+        if axis != Axis::Y {
+            return None;
+        }
+        let rotation: i32 = value.parse().ok()?;
+        if !(0..16).contains(&rotation) {
+            return None;
+        }
+        result.insert(
+            "rotation".into(),
+            ((rotation + turns * 4).rem_euclid(16)).to_string(),
+        );
+    }
+
+    if let Some(value) = properties.get("hinge") {
+        if axis != Axis::Y {
+            return None;
+        }
+        let next = match value.as_str() {
+            "left" if turns % 2 == 1 => "right",
+            "right" if turns % 2 == 1 => "left",
+            "left" | "right" => value.as_str(),
+            _ => return None,
+        };
+        result.insert("hinge".into(), next.into());
+    }
+
+    // Cardinal connection properties (fences, panes, redstone, walls, etc.)
+    // are keys, not values. Rotate their keys while preserving their values.
+    let directions = ["north", "east", "south", "west"];
+    let mut connections = Vec::new();
+    for direction in directions {
+        if let Some(value) = properties.get(direction) {
+            let rotated = rotate_vector(vector_for(direction)?);
+            connections.push((name_for(rotated)?.to_owned(), value.clone()));
+            result.remove(direction);
+        }
+    }
+    for (direction, value) in connections {
+        result.insert(direction, value);
+    }
+
+    // These properties encode block-specific orientation rules not represented
+    // by the generic facing/axis model. Reject them rather than corrupt them.
+    if properties.contains_key("orientation") {
+        return None;
+    }
+    Some(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
