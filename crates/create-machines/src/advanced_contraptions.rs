@@ -104,7 +104,7 @@ pub fn create_attachment_edges(
             let Some(dy) = b[1].checked_sub(a[1]) else { continue; };
             let Some(dz) = b[2].checked_sub(a[2]) else { continue; };
             let d = [dx,dy,dz];
-            if d.iter().map(|v|v.abs()).sum::<i32>() != 1 { continue; }
+            if d.iter().map(|v|v.unsigned_abs()).sum::<u32>() != 1 { continue; }
             let opposite = [-dx,-dy,-dz];
             let fa = AttachmentFace { position:a, direction:d };
             let fb = AttachmentFace { position:b, direction:opposite };
