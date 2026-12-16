@@ -150,7 +150,7 @@ pub struct PistonPlan { pub action:PistonAction, pub direction:Pos, pub moved:Ve
 pub enum PistonError { InvalidDirection, TooManyBlocks, Immovable{position:Pos}, CoordinateOverflow, DuplicatePosition }
 pub fn plan_piston(line:&[Pos],direction:Pos,action:PistonAction,max_push:usize,movable:impl Fn(Pos)->bool)->Result<PistonPlan,PistonError>{
     if direction.iter().map(|v|v.unsigned_abs()).sum::<u32>()!=1{return Err(PistonError::InvalidDirection);}
-    if line.len()>max_push{return Err(PistonError::TooManyBlocks);}
+    if line.len()>max_push || (action==PistonAction::Retract && line.len()>1){return Err(PistonError::TooManyBlocks);}
     let mut seen=BTreeSet::new();let mut moved=Vec::with_capacity(line.len());
     for &src in line{
         if !seen.insert(src){return Err(PistonError::DuplicatePosition);}
@@ -294,6 +294,6 @@ mod tests{
  }
  #[test]fn continuous_motion_interpolates(){let m=ContinuousMotion{pivot:[0.,0.,0.],axis:Axis::Y,start_angle:0.,angular_velocity:std::f64::consts::FRAC_PI_2,started_at:10.,duration:1.};assert!((m.angle_at(10.5).unwrap()-std::f64::consts::FRAC_PI_4).abs()<1e-9);assert!(m.finished(11.));let p=m.pose([1.,0.,0.],11.).unwrap();assert!(p[0].abs()<1e-9&&(p[2]+1.).abs()<1e-9);}
  #[test]fn assembly_obeys_glue_and_anchors(){let a=[0,0,0];let b=[1,0,0];let c=[2,0,0];let r=AssemblyRules{max_blocks:8,anchored:BTreeSet::new(),attachments:BTreeSet::from([Attachment{a,b},Attachment{a:b,b:c}]),movable:BTreeSet::from([a,b,c])};assert_eq!(assemble_connected(a,&r).unwrap(),vec![a,b,c]);let mut x=r.clone();x.anchored.insert(b);assert_eq!(assemble_connected(a,&x).unwrap(),vec![a]);}
- #[test]fn piston_push_order_and_limits(){let line=vec![[1,0,0],[2,0,0],[3,0,0]];let p=plan_piston(&line,[1,0,0],PistonAction::Extend,12,|_|true).unwrap();assert_eq!(p.moved[0],([3,0,0],[4,0,0]));assert!(matches!(plan_piston(&line,[1,0,0],PistonAction::Extend,12,|p|p!=[2,0,0]),Err(PistonError::Immovable{..})));}
+ #[test]fn piston_push_order_and_limits(){let retract=plan_piston(&[[1,0,0],[2,0,0]],[1,0,0],PistonAction::Retract,12,|_|true);assert!(matches!(retract,Err(PistonError::TooManyBlocks)));let line=vec![[1,0,0],[2,0,0],[3,0,0]];let p=plan_piston(&line,[1,0,0],PistonAction::Extend,12,|_|true).unwrap();assert_eq!(p.moved[0],([3,0,0],[4,0,0]));assert!(matches!(plan_piston(&line,[1,0,0],PistonAction::Extend,12,|p|p!=[2,0,0]),Err(PistonError::Immovable{..})));}
  #[test]fn entity_transform_moves_position_and_velocity(){let e=EntitySnapshot{id:"e".into(),type_id:"minecraft:item".into(),payload:vec![],position:[1.,0.,0.],velocity:[1.,0.,0.],yaw:0.,pitch:0.};let t=Transform{pivot:[0,0,0],translation:[0,0,0],axis:Axis::Y,quarter_turns:1};let r=transform_entity(&e,t,std::f64::consts::FRAC_PI_2).unwrap();assert!((r.position[2]+1.).abs()<1e-9&&(r.velocity[2]+1.).abs()<1e-9);}
 }
