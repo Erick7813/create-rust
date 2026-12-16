@@ -98,10 +98,19 @@ happens to be loaded. The host predicate must exclude the bearing itself,
 block entities that are not yet serializable, protected/immovable blocks,
 fluids and any state whose orientation or behavior cannot be preserved.
 
-This is a reusable capture primitive, not yet a bearing hook. It does not
-decide the Create bearing's search direction, assembly boundary, anchor rules,
-or disassembly timing. Those must be implemented by the native adapter before
-the capture can be connected to `commit`.
+The machine layer now provides `BearingMount`, `bearing_mount`, and
+`capture_bearing`. The native runtime can resolve a
+`create:mechanical_bearing` state and its six-way `facing` property into a
+stationary pivot, a first candidate block position, and the corresponding
+rotation axis. Capture starts one block in that facing direction; the host
+predicate must reject the bearing itself and all unsupported states.
+
+This is still a preparation layer, not an active bearing controller. It does
+not check redstone/engagement, determine the complete Create assembly boundary
+or anchor rules, preserve block entities, animate the structure, or schedule
+disassembly. It deliberately does not call `commit` from the tick hook. Those
+steps require a verified loaded-chunk read adapter and a safe block-entity
+migration path.
 
 
 ## Generic orientation transform
