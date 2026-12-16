@@ -58,6 +58,27 @@ pub fn bearing_mount(
     })
 }
 
+/// Capture the connected structure adjacent to a resolved bearing mount.
+///
+/// The host predicate must reject the bearing and every block whose entity or
+/// directional behavior cannot yet be preserved. Capture remains read-only.
+pub fn capture_bearing(
+    world: &impl super::kinetics::capture::CaptureWorld,
+    mount: BearingMount,
+    air_state_id: u32,
+    can_move: impl FnMut(u32) -> bool,
+) -> Result<
+    Vec<super::kinetics::contraption::BlockSnapshot>,
+    super::kinetics::capture::CaptureError,
+> {
+    super::kinetics::capture::capture_connected(
+        world,
+        mount.assembly_seed,
+        air_state_id,
+        can_move,
+    )
+}
+
 /// Minimal server-world operations needed to relocate a set of block states.
 pub trait BlockWorld {
     /// Read the registry state ID at a world position.
