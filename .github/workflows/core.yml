@@ -9,7 +9,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate native runtime and package mod
         run: |
-          python tools/embed_runtime.py
           python - <<'PY'
           from pathlib import Path
           runtime = Path("native/mixins/create_preview_support/runtime.rs").read_text()
