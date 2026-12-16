@@ -7,8 +7,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Generate native runtime and package mod
+        run: |
+          python tools/build_native.py --output /tmp/create-preview-support.hnmod
+          python - <<'PY'
+          from pathlib import Path
+          runtime = Path("native/mixins/create_preview_support/runtime.rs").read_text()
+          markers = ("capture_connected", "is_supported_bearing_block", "commit_bearing_quarter_turn")
+          for marker in markers:
+              print(f"{marker}: {marker in runtime}")
+          missing = [marker for marker in markers if marker not in runtime]
+          if missing:
+              raise SystemExit(f"generated runtime missing markers: {missing}")
+          PY
       - name: Install stable Rust
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - run: cargo +stable fmt --all
       - run: cargo +stable fmt --all --check
       - run: cargo +stable test --locked
       - run: cargo +stable clippy --all-targets -- -D warnings

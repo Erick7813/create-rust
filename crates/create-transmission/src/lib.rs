@@ -603,6 +603,8 @@ fn solve_component(
     }
 }
 
+pub mod capture;
+pub mod contraption;
 pub mod state;
 
 #[cfg(test)]

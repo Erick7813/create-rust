@@ -689,6 +689,7 @@ pub(super) fn tick_machines(game: &mut Game<'_>) {
     if duplicate {
         return;
     }
+    tick_bearing_contraptions(game);
     generate_zinc(game);
     begin_machine_batch(game);
     let positions = all_create(game);

@@ -1,6 +1,7 @@
 //! Native machine transactions over the host's real inventory slots.
 //! Saved state contains progress and fluids, never a second copy of items.
 pub use create_kinetics as kinetics;
+pub mod advanced_contraptions;
 pub use create_simulation::{Heat, TickResult};
 use create_simulation::{Machine, Stock};
 use serde::{Deserialize, Serialize};
@@ -544,3 +545,7 @@ pub fn status_label(state: &MachineState) -> &'static str {
         _ => "Ready",
     }
 }
+
+
+/// Transactional block relocation primitives for moving contraptions.
+pub mod contraptions;
