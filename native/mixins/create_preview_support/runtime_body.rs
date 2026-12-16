@@ -56,6 +56,24 @@ fn read_axis(s: &horizon_world::chunk::BlockState) -> Axis {
         _ => Axis::Y,
     }
 }
+
+/// Resolve a rotated registry state without mutating the world. Unsupported
+/// property combinations fail closed so the caller can reject assembly.
+pub(super) fn rotate_state_id(
+    game: &Game<'_>,
+    state_id: BlockStateId,
+    axis: Axis,
+    quarter_turns: i8,
+) -> Option<BlockStateId> {
+    let state = game.pack.assets.registry.state(state_id)?;
+    let properties =
+        kinetic::rotate_block_properties(&state.properties, axis, i32::from(quarter_turns))?;
+    let descriptor = horizon_world::chunk::BlockState {
+        name: state.name.clone(),
+        properties,
+    };
+    game.pack.assets.registry.resolve(&descriptor).ok()
+}
 pub(super) fn remember_hit(hit: Option<&Hit>) {
     HIT_FACE.with(|f| f.set(hit.map(|h| (h.pos, face(h.face)))));
 }
