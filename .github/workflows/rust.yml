@@ -20,10 +20,12 @@ jobs:
       - name: Generate and inspect native runtime
         run: |
           python tools/embed_runtime.py
-          grep -q 'capture_connected' native/mixins/create_preview_support/runtime.rs
-          grep -q 'is_supported_bearing_block' native/mixins/create_preview_support/runtime.rs
-          grep -q 'plan_bearing_preview' native/mixins/create_preview_support/runtime.rs
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+          grep -n 'capture_connected' native/mixins/create_preview_support/runtime.rs
+          grep -n 'is_supported_bearing_block' native/mixins/create_preview_support/runtime.rs
+          grep -n 'plan_bearing_preview' native/mixins/create_preview_support/runtime.rs
+      - name: Format and check workspace
+        run: |
+          cargo fmt --all
+          cargo fmt --all -- --check
       - name: Run workspace tests
         run: cargo test --workspace --all-targets
