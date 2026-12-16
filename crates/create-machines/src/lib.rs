@@ -544,3 +544,7 @@ pub fn status_label(state: &MachineState) -> &'static str {
         _ => "Ready",
     }
 }
+
+
+/// Transactional block relocation primitives for moving contraptions.
+pub mod contraptions;
