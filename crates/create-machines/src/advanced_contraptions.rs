@@ -127,13 +127,14 @@ pub struct AssemblyRules { pub max_blocks:usize, pub anchored:BTreeSet<Pos>, pub
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AssemblyError { Empty, TooLarge, Unmovable{position:Pos} }
 pub fn assemble_connected(seed:Pos,rules:&AssemblyRules)->Result<Vec<Pos>,AssemblyError>{
-    if rules.max_blocks==0||!rules.movable.contains(&seed){return Err(AssemblyError::Empty);}
+    if rules.max_blocks==0||!rules.movable.contains(&seed)||rules.anchored.contains(&seed){return Err(AssemblyError::Empty);}
     let mut adj:BTreeMap<Pos,Vec<Pos>>=BTreeMap::new();
     for e in &rules.attachments{adj.entry(e.a).or_default().push(e.b);adj.entry(e.b).or_default().push(e.a);}
     let mut seen=BTreeSet::new();let mut q=std::collections::VecDeque::from([seed]);
-    while let Some(p)=q.pop_front(){if !seen.insert(p){continue;}
+    while let Some(p)=q.pop_front(){
         // Create's movement-anchor cells terminate traversal and stay in place.
         if rules.anchored.contains(&p){continue;}
+        if !seen.insert(p){continue;}
         if !rules.movable.contains(&p){return Err(AssemblyError::Unmovable{position:p});}
         if seen.len()>rules.max_blocks{return Err(AssemblyError::TooLarge);}
         if let Some(ns)=adj.get(&p){q.extend(ns.iter().copied());}
@@ -148,7 +149,7 @@ pub struct PistonPlan { pub action:PistonAction, pub direction:Pos, pub moved:Ve
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PistonError { InvalidDirection, TooManyBlocks, Immovable{position:Pos}, CoordinateOverflow, DuplicatePosition }
 pub fn plan_piston(line:&[Pos],direction:Pos,action:PistonAction,max_push:usize,movable:impl Fn(Pos)->bool)->Result<PistonPlan,PistonError>{
-    if direction.iter().map(|v|v.abs()).sum::<i32>()!=1{return Err(PistonError::InvalidDirection);}
+    if direction.iter().map(|v|v.unsigned_abs()).sum::<u32>()!=1{return Err(PistonError::InvalidDirection);}
     if line.len()>max_push{return Err(PistonError::TooManyBlocks);}
     let mut seen=BTreeSet::new();let mut moved=Vec::with_capacity(line.len());
     for &src in line{
