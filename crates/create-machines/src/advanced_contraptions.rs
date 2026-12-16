@@ -66,7 +66,7 @@ impl GlueVolume {
     }
     pub fn connects(self, a: Pos, b: Pos) -> bool {
         self.contains(a) && self.contains(b)
-            && a.iter().zip(b).map(|(x,y)| (x-y).abs()).sum::<i32>() == 1
+            && (0..3).map(|i| a[i].abs_diff(b[i])).sum::<u32>() == 1
     }
 }
 pub fn glue_volume_attachments(positions: &[Pos], volumes: &[GlueVolume]) -> BTreeSet<Attachment> {
@@ -76,6 +76,45 @@ pub fn glue_volume_attachments(positions: &[Pos], volumes: &[GlueVolume]) -> BTr
             if a < b && volumes.iter().any(|v| v.connects(a,b)) {
                 edges.insert(Attachment { a, b });
             }
+        }
+    }
+    edges
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct AttachmentFace { pub position: Pos, pub direction: Pos }
+
+/// Combines glue cuboids, host-reported attached faces, and mutual block
+/// stickiness. Host callbacks must use Create's movement-check APIs.
+pub fn create_attachment_edges(
+    positions: &[Pos],
+    glue: &[GlueVolume],
+    attached_faces: &BTreeSet<AttachmentFace>,
+    sticky_faces: &BTreeSet<AttachmentFace>,
+    mut can_stick_to: impl FnMut(Pos, Pos) -> bool,
+    mut is_brittle: impl FnMut(Pos) -> bool,
+    mut push_only: impl FnMut(Pos) -> bool,
+    mut not_supportive: impl FnMut(Pos, Pos) -> bool,
+) -> BTreeSet<Attachment> {
+    let mut edges = glue_volume_attachments(positions, glue);
+    for &a in positions {
+        for &b in positions {
+            if a >= b { continue; }
+            let Some(dx) = b[0].checked_sub(a[0]) else { continue; };
+            let Some(dy) = b[1].checked_sub(a[1]) else { continue; };
+            let Some(dz) = b[2].checked_sub(a[2]) else { continue; };
+            let d = [dx,dy,dz];
+            if d.iter().map(|v|v.abs()).sum::<i32>() != 1 { continue; }
+            let opposite = [-dx,-dy,-dz];
+            let fa = AttachmentFace { position:a, direction:d };
+            let fb = AttachmentFace { position:b, direction:opposite };
+            let explicit = attached_faces.contains(&fa) || attached_faces.contains(&fb)
+                || sticky_faces.contains(&fa) || sticky_faces.contains(&fb);
+            let mutual_stick = !is_brittle(a) && !is_brittle(b)
+                && !push_only(a) && !push_only(b)
+                && can_stick_to(a,b) && can_stick_to(b,a)
+                && !not_supportive(a,d) && !not_supportive(b,opposite);
+            if explicit || mutual_stick { edges.insert(Attachment { a,b }); }
         }
     }
     edges
@@ -219,6 +258,15 @@ mod tests{
    }
    fn get_entity(&self,id:&str)->Result<Option<EntitySnapshot>,String>{Ok(self.entities.get(id).cloned())}
    fn set_entity(&mut self,id:&str,v:&EntitySnapshot)->Result<(),String>{self.entities.insert(id.into(),v.clone());Ok(())}
+ }
+ #[test]fn create_attachment_rules_apply_mutual_stickiness_and_directional_faces(){
+   let a=[0,0,0];let b=[1,0,0];let c=[0,1,0];
+   let attached=BTreeSet::from([AttachmentFace{position:a,direction:[0,1,0]}]);
+   let edges=create_attachment_edges(&[a,b,c],&[],&attached,&BTreeSet::new(),|_,_|true,|_|false,|_|false,|_,_|false);
+   assert!(edges.contains(&Attachment{a,b:c}));
+   assert!(!edges.contains(&Attachment{a,b}));
+   let rejected=create_attachment_edges(&[a,b],&[],&BTreeSet::new(),&BTreeSet::new(),|_,_|true,|p|p==a,|_|false,|_,_|false);
+   assert!(rejected.is_empty());
  }
  #[test]fn glue_volume_only_connects_adjacent_cells_inside_box(){
    let v=GlueVolume{min:[0,0,0],max:[2,1,0]};
