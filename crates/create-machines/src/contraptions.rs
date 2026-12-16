@@ -10,6 +10,54 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::kinetics::{Pos, contraption::{MAX_CONTRAPTION_BLOCKS, PlannedBlock}};
 
+/// Geometry resolved from a Create mechanical bearing block state.
+///
+/// `facing` is supplied by the host after reading the registry property. The
+/// adjacent block in that direction is the first candidate structure block;
+/// the bearing itself remains stationary and is the rotation pivot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BearingMount {
+    pub bearing: Pos,
+    pub assembly_seed: Pos,
+    pub facing: super::kinetics::Face,
+    pub rotation_axis: super::kinetics::Axis,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BearingMountError {
+    CoordinateOverflow,
+}
+
+/// Resolve a bearing's first structure position using its registry facing.
+///
+/// This helper does not decide whether the bearing is engaged or whether the
+/// candidate structure is valid. The host must verify those conditions and
+/// keep the bearing out of the movable-state predicate.
+pub fn bearing_mount(
+    bearing: Pos,
+    facing: super::kinetics::Face,
+) -> Result<BearingMount, BearingMountError> {
+    let direction = match facing {
+        super::kinetics::Face::East => [1, 0, 0],
+        super::kinetics::Face::West => [-1, 0, 0],
+        super::kinetics::Face::Up => [0, 1, 0],
+        super::kinetics::Face::Down => [0, -1, 0],
+        super::kinetics::Face::South => [0, 0, 1],
+        super::kinetics::Face::North => [0, 0, -1],
+    };
+    let assembly_seed = Pos(
+        bearing.0.checked_add(direction[0]).ok_or(BearingMountError::CoordinateOverflow)?,
+        bearing.1.checked_add(direction[1]).ok_or(BearingMountError::CoordinateOverflow)?,
+        bearing.2.checked_add(direction[2]).ok_or(BearingMountError::CoordinateOverflow)?,
+    );
+    Ok(BearingMount {
+        bearing,
+        assembly_seed,
+        facing,
+        rotation_axis: facing.axis(),
+    })
+}
+
 /// Minimal server-world operations needed to relocate a set of block states.
 pub trait BlockWorld {
     /// Read the registry state ID at a world position.
@@ -153,6 +201,34 @@ mod tests {
             }
             Ok(())
         }
+    }
+
+    #[test]
+    fn bearing_mount_points_to_adjacent_structure_and_uses_facing_axis() {
+        use super::super::kinetics::{Axis, Face};
+        let cases = [
+            (Face::East, Pos(5, 4, 3), Axis::X),
+            (Face::West, Pos(3, 4, 3), Axis::X),
+            (Face::Up, Pos(4, 5, 3), Axis::Y),
+            (Face::Down, Pos(4, 3, 3), Axis::Y),
+            (Face::South, Pos(4, 4, 4), Axis::Z),
+            (Face::North, Pos(4, 4, 2), Axis::Z),
+        ];
+        for (facing, seed, axis) in cases {
+            let mount = bearing_mount(Pos(4, 4, 3), facing).unwrap();
+            assert_eq!(mount.assembly_seed, seed);
+            assert_eq!(mount.rotation_axis, axis);
+            assert_eq!(mount.bearing, Pos(4, 4, 3));
+        }
+    }
+
+    #[test]
+    fn bearing_mount_rejects_coordinate_overflow() {
+        use super::super::kinetics::Face;
+        assert_eq!(
+            bearing_mount(Pos(i32::MAX, 0, 0), Face::East),
+            Err(BearingMountError::CoordinateOverflow)
+        );
     }
 
     fn block(source: Pos, destination: Pos, state_id: u32) -> PlannedBlock {
