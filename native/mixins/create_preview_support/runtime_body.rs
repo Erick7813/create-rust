@@ -217,6 +217,187 @@ pub(super) fn plan_bearing_preview(
     Some(Ok(plan))
 }
 
+
+/// Mutable bridge used only by the authoritative server-side commit path.
+/// Every write goes through Horizon's level API so normal chunk bookkeeping
+/// and block update notifications remain owned by the engine.
+struct HorizonContraptionWorld<'a, 'g> {
+    game: &'a mut Game<'g>,
+}
+impl machines::contraptions::BlockWorld for HorizonContraptionWorld<'_, '_> {
+    fn get_block(&self, position: Pos) -> std::result::Result<u32, String> {
+        if !self.game.world.loaded(position[0], position[2]) {
+            return Err("source or destination chunk is no longer loaded".into());
+        }
+        Ok(self.game.world.block(position[0], position[1], position[2]).0)
+    }
+    fn set_block(&mut self, position: Pos, state_id: u32) -> std::result::Result<(), String> {
+        if !self.game.world.loaded(position[0], position[2]) {
+            return Err("target chunk unloaded during contraption commit".into());
+        }
+        self.game
+            .level_set(position, BlockStateId(state_id))
+            .map_err(|_| "Horizon rejected a contraption block update".to_string())
+    }
+}
+
+#[derive(Debug)]
+pub(super) enum BearingCommitError {
+    Preview(BearingPreviewError),
+    UnsupportedBlockEntity { position: [i32; 3] },
+    OutsideBuildHeight { position: [i32; 3] },
+    Commit(machines::contraptions::CommitError),
+}
+
+/// Apply one discrete bearing quarter-turn. The allowlist contains only
+/// state-only blocks; nevertheless, both source and destination block-entity
+/// maps are checked immediately before mutation. No inventories or block
+/// entities are silently discarded.
+pub(super) fn commit_bearing_quarter_turn(
+    game: &mut Game<'_>,
+    bearing_position: [i32; 3],
+    quarter_turns: i8,
+) -> std::result::Result<usize, BearingCommitError> {
+    let air = game
+        .pack
+        .assets
+        .registry
+        .default_state("minecraft:air")
+        .ok_or(BearingCommitError::Preview(BearingPreviewError::Plan(
+            transmission::contraption::PlanError::Obstructed,
+        )))?
+        .0;
+    let plan = plan_bearing_preview(game, bearing_position, air, quarter_turns)
+        .ok_or(BearingCommitError::Preview(BearingPreviewError::Plan(
+            transmission::contraption::PlanError::Empty,
+        )))?
+        .map_err(BearingCommitError::Preview)?;
+    let sources: std::collections::BTreeSet<[i32; 3]> =
+        plan.iter().map(|block| block.source).collect();
+    for block in &plan {
+        for position in [block.source, block.destination] {
+            if position[1] < game.world.shape.min_y || position[1] >= game.world.shape.max_y() {
+                return Err(BearingCommitError::OutsideBuildHeight { position });
+            }
+            let key = (position[0], position[1], position[2]);
+            if game.world.block_entities.contains_key(&key) {
+                return Err(BearingCommitError::UnsupportedBlockEntity { position });
+            }
+        }
+    }
+    // Destination block entities are rejected even if their block state looks
+    // replaceable. The planner already proved all external destination cells
+    // are air and all relevant chunks are loaded.
+    let count = plan.len();
+    let mut world = HorizonContraptionWorld { game };
+    machines::contraptions::commit(&mut world, &plan, air)
+        .map_err(BearingCommitError::Commit)?;
+    let _ = sources;
+    Ok(count)
+}
+
+type BearingSectionKey = (i32, usize, i32);
+#[derive(Default)]
+struct BearingSectionScan {
+    sections: BTreeMap<
+        BearingSectionKey,
+        (std::sync::Arc<horizon_client::chunk::Section>, Vec<[i32; 3]>),
+    >,
+}
+fn all_mechanical_bearings(game: &Game<'_>) -> Vec<[i32; 3]> {
+    thread_local! {
+        static SCANS: std::cell::RefCell<BTreeMap<(std::path::PathBuf, String), BearingSectionScan>> =
+            const { std::cell::RefCell::new(BTreeMap::new()) };
+    }
+    SCANS.with(|all| {
+        let mut all = all.borrow_mut();
+        if all.len() > 8 { all.clear(); }
+        let cache = all
+            .entry((game.save.root.clone(), format!("{:?}", game.dim)))
+            .or_default();
+        let mut live = std::collections::BTreeSet::new();
+        let mut found = Vec::new();
+        for (&(cx, cz), chunk) in &game.world.chunks {
+            for (sy, section) in chunk.sections.iter().enumerate() {
+                let key = (cx, sy, cz);
+                live.insert(key);
+                if cache.sections.get(&key).is_none_or(|(old, _)| !std::sync::Arc::ptr_eq(old, section)) {
+                    let mut positions = Vec::new();
+                    let uniform_is_bearing = section.blocks.uniform().is_some_and(|id| {
+                        game.pack.assets.registry.state(BlockStateId(id))
+                            .is_some_and(|state| state.name == "create:mechanical_bearing")
+                    });
+                    if uniform_is_bearing {
+                        for i in 0..4096 {
+                            let p = [
+                                cx * 16 + (i & 15) as i32,
+                                chunk.min_y() + sy as i32 * 16 + (i >> 8) as i32,
+                                cz * 16 + ((i >> 4) & 15) as i32,
+                            ];
+                            positions.push(p);
+                        }
+                    } else if !section.blocks.uniform().is_some_and(|id| {
+                        game.pack.assets.registry.state(BlockStateId(id))
+                            .is_some_and(|state| state.name != "create:mechanical_bearing")
+                    }) {
+                        for i in 0..4096 {
+                            let id = section.get(i);
+                            if game.pack.assets.registry.state(BlockStateId(id))
+                                .is_some_and(|state| state.name == "create:mechanical_bearing")
+                            {
+                                positions.push([
+                                    cx * 16 + (i & 15) as i32,
+                                    chunk.min_y() + sy as i32 * 16 + (i >> 8) as i32,
+                                    cz * 16 + ((i >> 4) & 15) as i32,
+                                ]);
+                            }
+                        }
+                    }
+                    cache.sections.insert(key, (std::sync::Arc::clone(section), positions));
+                }
+                found.extend(cache.sections[&key].1.iter().copied());
+            }
+        }
+        cache.sections.retain(|key, _| live.contains(key));
+        found.sort_unstable();
+        found
+    })
+}
+
+/// A rising redstone edge performs one safe 90-degree move on the server.
+/// Releasing and powering the bearing again advances the next quarter-turn.
+pub(super) fn tick_bearing_contraptions(game: &mut Game<'_>) {
+    if game.native_window() || game.remote.is_some() || game.title.is_some() {
+        return;
+    }
+    type Key = (std::path::PathBuf, String, [i32; 3]);
+    thread_local! {
+        static POWERED: std::cell::RefCell<BTreeMap<Key, bool>> =
+            const { std::cell::RefCell::new(BTreeMap::new()) };
+    }
+    let bearings = all_mechanical_bearings(game);
+    let world_key = (game.save.root.clone(), format!("{:?}", game.dim));
+    let live: std::collections::BTreeSet<[i32; 3]> = bearings.iter().copied().collect();
+    POWERED.with(|map| {
+        map.borrow_mut().retain(|(root, dim, pos), _| {
+            root != &world_key.0 || dim != &world_key.1 || live.contains(pos)
+        });
+    });
+    for position in bearings {
+        let powered = game.with_level(|b, l, t| {
+            b.has_neighbor_signal(l, t, BlockPos::new(position[0], position[1], position[2]))
+        });
+        let key = (world_key.0.clone(), world_key.1.clone(), position);
+        let rising = POWERED.with(|map| map.borrow_mut().insert(key, powered).unwrap_or(false) == false && powered);
+        if rising {
+            match commit_bearing_quarter_turn(game, position, 1) {
+                Ok(moved) => game.native_chat(&format!("Create bearing: moved {moved} blocks by 90 degrees")),
+                Err(_) => game.native_chat("Create bearing: assembly blocked; structure was left unchanged"),
+            }
+        }
+    }
+}
+
 pub(super) fn remember_hit(hit: Option<&Hit>) {
     HIT_FACE.with(|f| f.set(hit.map(|h| (h.pos, face(h.face)))));
 }
