@@ -108,8 +108,8 @@ the capture can be connected to `commit`.
 
 The core crate now exposes `rotate_block_properties` for the property maps
 resolved from a registry state. It rotates `axis`, six-way `facing`, the
-16-step horizontal `rotation` value, left/right `hinge`, and cardinal
-connection keys using the same right-handed quarter-turn convention as the
+16-step horizontal `rotation` value, preserves validated left/right `hinge`
+handedness, and rotates cardinal connection keys using the same right-handed quarter-turn convention as the
 geometry planner.
 
 The helper returns `None` for malformed values and for the unsupported
