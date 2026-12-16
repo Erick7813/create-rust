@@ -81,3 +81,24 @@ The current native runtime still does not assemble or move contraptions in a
 running world. This callback closes the state-rotation gap in the planner API;
 it is not a claim that the Horizon hook, block-entity migration or client
 synchronization is complete.
+
+
+## Bounded structure capture
+
+The transmission crate now provides `capture::capture_connected`. It performs a
+six-neighbor flood fill from an explicit seed, asks the host to approve each
+state through a conservative `can_move` predicate, and returns snapshots in
+deterministic coordinate order. The capture is capped at 4096 blocks and
+rejects coordinate overflow, read failures, and any frontier position outside
+loaded world data.
+
+The unloaded-frontier rule is deliberately conservative. It prevents a
+bearing near a chunk boundary from silently assembling only the portion that
+happens to be loaded. The host predicate must exclude the bearing itself,
+block entities that are not yet serializable, protected/immovable blocks,
+fluids and any state whose orientation or behavior cannot be preserved.
+
+This is a reusable capture primitive, not yet a bearing hook. It does not
+decide the Create bearing's search direction, assembly boundary, anchor rules,
+or disassembly timing. Those must be implemented by the native adapter before
+the capture can be connected to `commit`.
