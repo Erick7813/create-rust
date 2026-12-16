@@ -115,9 +115,11 @@ geometry planner.
 The helper returns `None` for malformed values and for the unsupported
 multi-axis `orientation` property. It also rejects rotating the 16-step
 horizontal rotation or hinge around X/Z, where this generic mapping is not
-sufficient. The native adapter should pass this helper through
-`plan_with_state_transform`, resolve the resulting property map with the
-registry's state lookup, and reject the whole operation if lookup fails.
+sufficient. The native runtime now has `rotate_state_id` in `runtime_body.rs`. It applies
+this helper to a registry state descriptor and resolves the complete property
+map through `BlockRegistry::resolve`; it never mutates the world. The bearing
+adapter should pass it as the callback to `plan_with_state_transform` and
+reject the whole operation if it returns `None`.
 
 This is deliberately not a universal Minecraft state rotator. Block-specific
 properties such as stair shape, rail shape, door halves, wall connections,
