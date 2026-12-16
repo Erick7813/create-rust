@@ -11,6 +11,19 @@ This module adds host-independent building blocks for the next contraption layer
 
 The payload is bounded to 1 MiB per block entity/entity in this first implementation. The host must serialize the entire block entity, not just visible inventory slots. It must also hold the authoritative world mutation lock while calling the transaction. The current Horizon bearing adapter does not implement this trait yet and continues to reject block entities.
 
+## Horizon block-entity integration path
+
+Horizon already has a piston-oriented ownership transfer API: `BlockEntities::carry`
+and `BlockEntities::land` move a live payload without cloning it or triggering
+normal removal drops, and preserve its attachment map. Its game adapter also carries
+position-owned metadata such as custom names, saved source data, pending loot and
+hopper cooldowns (`crates/horizon-client/src/game/blocks/piston_carry.rs` and
+`piston_carry_state.rs`). The native contraption adapter should reuse that ownership
+path rather than serialize inventories into a second live copy. It still needs to
+coordinate all sources/destinations in one contraption transaction and integrate
+the engine's position-change cleanup. The current HNMod bearing controller has not
+been connected to these APIs.
+
 ## Entity motion
 
 `transform_entity` rotates entity position and velocity around the contraption pivot and applies translation. `ContinuousMotion` provides an interpolated angular pose from elapsed server time. These are deterministic math primitives; the native runtime still needs to discover entities intersecting the contraption bounds, preserve passengers/vehicle relationships, apply collision handling, and synchronize movement to clients.
@@ -23,7 +36,7 @@ The payload is bounded to 1 MiB per block entity/entity in this first implementa
 
 ## Pistons
 
-`plan_piston` builds a bounded push/pull plan for an ordered line, rejects invalid directions, duplicate positions, immovable blocks, and excessive push length, and orders extension writes from farthest to nearest. The Create Mechanical Piston additionally has extension poles, head/pole capture, sticky retraction, chassis-range traversal, collision checks, movement limits, and moving/disassembly state. Those controller and animation rules remain to be connected to Horizon.
+`plan_piston` builds a bounded push/pull plan for an ordered line, rejects invalid directions, duplicate positions, immovable blocks, and excessive push length, and orders extension writes from farthest to nearest; sticky retraction is limited to the nearest block. The Create Mechanical Piston additionally has extension poles, head/pole capture, sticky retraction, chassis-range traversal, collision checks, movement limits, and moving/disassembly state. Those controller and animation rules remain to be connected to Horizon.
 
 ## Validation status
 
