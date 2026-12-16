@@ -90,7 +90,8 @@ pub fn plan(
                 .checked_sub(transform.pivot[2])
                 .ok_or(PlanError::CoordinateOverflow)?,
         ];
-        let rotated = rotate(relative, transform.axis, turns);
+        let rotated = rotate(relative, transform.axis, turns)
+            .ok_or(PlanError::CoordinateOverflow)?;
         let destination = [
             transform.pivot[0]
                 .checked_add(rotated[0])
@@ -123,15 +124,15 @@ pub fn plan(
     Ok(result)
 }
 
-fn rotate(mut p: Pos, axis: Axis, turns: i8) -> Pos {
+fn rotate(mut p: Pos, axis: Axis, turns: i8) -> Option<Pos> {
     for _ in 0..turns {
         p = match axis {
-            Axis::X => [p[0], -p[2], p[1]],
-            Axis::Y => [p[2], p[1], -p[0]],
-            Axis::Z => [-p[1], p[0], p[2]],
+            Axis::X => [p[0], p[2].checked_neg()?, p[1]],
+            Axis::Y => [p[2], p[1], p[0].checked_neg()?],
+            Axis::Z => [p[1].checked_neg()?, p[0], p[2]],
         };
     }
-    p
+    Some(p)
 }
 
 #[cfg(test)]
@@ -267,6 +268,13 @@ mod tests {
             },
             &BTreeSet::new(),
         );
+        assert_eq!(result, Err(PlanError::CoordinateOverflow));
+    }
+
+    #[test]
+    fn rotation_overflow_is_reported_instead_of_panicking() {
+        let blocks = [block([i32::MIN, 0, 0], 1)];
+        let result = plan(&blocks, transform(Axis::Y, 1), &BTreeSet::new());
         assert_eq!(result, Err(PlanError::CoordinateOverflow));
     }
 
