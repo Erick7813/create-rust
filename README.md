@@ -13,7 +13,7 @@ This build connects machinery to server ticks, real inventory slots, chunk saves
 - Burner fuel/heat, fluid storage and branched pipe pumping, chute/hopper integration, block drilling, and zinc in fresh overworld terrain.
 - Machine progress, fuel, fluids, RPM and phase saved with chunks; existing container storage saves the items. Server snapshots drive client rotation.
 
-See [functional scope](docs/FUNCTIONAL_SCOPE.md) for per-system behavior and gaps. Sloped/branched belts, contraptions, trains, full world deployer behavior, exact Create tank visuals and GUIs are still absent. The 415-entry recipe catalogue is broader than the installed content; unavailable outputs are filtered before processing.
+See [functional scope](docs/FUNCTIONAL_SCOPE.md) for per-system behavior and gaps. Sloped/branched belts, full Create contraption behavior, trains, full world deployer behavior, exact Create tank visuals and GUIs are still absent. Mechanical bearings currently perform limited server-side 90-degree moves for a small allowlist of state-only blocks on redstone rising edges; entities, inventories and continuous motion are not supported. The 415-entry recipe catalogue is broader than the installed content; unavailable outputs are filtered before processing.
 
 ## Precision mechanism assembly in native 0.12.0
 
