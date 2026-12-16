@@ -7,6 +7,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Generate native runtime and package mod
+        run: |
+          python tools/embed_runtime.py
+          grep -n 'capture_connected' native/mixins/create_preview_support/runtime.rs
+          grep -n 'is_supported_bearing_block' native/mixins/create_preview_support/runtime.rs
+          grep -n 'commit_bearing_quarter_turn' native/mixins/create_preview_support/runtime.rs
+          python tools/build_native.py --output /tmp/create-preview-support.hnmod
       - name: Install stable Rust
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
       - run: cargo +stable fmt --all
