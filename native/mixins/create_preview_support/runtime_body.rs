@@ -137,6 +137,11 @@ pub(super) fn capture_bearing_preview(
     air_state_id: u32,
 ) -> Option<std::result::Result<Vec<transmission::contraption::BlockSnapshot>, transmission::capture::CaptureError>> {
     let mount = mechanical_bearing_mount(game, bearing_position)?;
+    let rotation_axis = match mount.rotation_axis {
+        kinetic::Axis::X => transmission::Axis::X,
+        kinetic::Axis::Y => transmission::Axis::Y,
+        kinetic::Axis::Z => transmission::Axis::Z,
+    };
     let world = HorizonCaptureWorld { game };
     Some(machines::contraptions::capture_bearing(
         &world,
@@ -149,12 +154,7 @@ pub(super) fn capture_bearing_preview(
                 .state(BlockStateId(state_id))
                 .is_some_and(|state| {
                     machines::contraptions::is_supported_bearing_block(&state.name)
-                        && rotate_state_id(
-                            game,
-                            state_id,
-                            transmission::Axis::Y,
-                            1,
-                        ).is_some()
+                        && rotate_state_id(game, state_id, rotation_axis, 1).is_some()
                 })
         },
     ))
