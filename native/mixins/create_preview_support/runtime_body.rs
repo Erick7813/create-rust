@@ -390,7 +390,16 @@ pub(super) fn tick_bearing_contraptions(game: &mut Game<'_>) {
         if rising {
             match commit_bearing_quarter_turn(game, position, 1) {
                 Ok(moved) => game.native_chat(&format!("Create bearing: moved {moved} blocks by 90 degrees")),
-                Err(_) => game.native_chat("Create bearing: assembly blocked; structure was left unchanged"),
+                Err(BearingCommitError::Commit(machines::contraptions::CommitError::WriteFailed {
+                    rollback_failures,
+                    ..
+                })) if !rollback_failures.is_empty() => {
+                    game.native_chat("Create bearing: critical error; world rollback was incomplete");
+                }
+                Err(BearingCommitError::Commit(machines::contraptions::CommitError::WriteFailed { .. })) => {
+                    game.native_chat("Create bearing: write failed; original block states were restored");
+                }
+                Err(_) => game.native_chat("Create bearing: assembly blocked; no block changes were applied"),
             }
         }
     }
