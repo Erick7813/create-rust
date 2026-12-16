@@ -321,33 +321,32 @@ fn all_mechanical_bearings(game: &Game<'_>) -> Vec<[i32; 3]> {
                 live.insert(key);
                 if cache.sections.get(&key).is_none_or(|(old, _)| !std::sync::Arc::ptr_eq(old, section)) {
                     let mut positions = Vec::new();
-                    let uniform_is_bearing = section.blocks.uniform().is_some_and(|id| {
-                        game.pack.assets.registry.state(BlockStateId(id))
-                            .is_some_and(|state| state.name == "create:mechanical_bearing")
-                    });
-                    if uniform_is_bearing {
-                        for i in 0..4096 {
-                            let p = [
-                                cx * 16 + (i & 15) as i32,
-                                chunk.min_y() + sy as i32 * 16 + (i >> 8) as i32,
-                                cz * 16 + ((i >> 4) & 15) as i32,
-                            ];
-                            positions.push(p);
-                        }
-                    } else if !section.blocks.uniform().is_some_and(|id| {
-                        game.pack.assets.registry.state(BlockStateId(id))
-                            .is_some_and(|state| state.name != "create:mechanical_bearing")
-                    }) {
-                        for i in 0..4096 {
-                            let id = section.get(i);
+                    match section.blocks.uniform() {
+                        Some(id) => {
                             if game.pack.assets.registry.state(BlockStateId(id))
                                 .is_some_and(|state| state.name == "create:mechanical_bearing")
                             {
-                                positions.push([
-                                    cx * 16 + (i & 15) as i32,
-                                    chunk.min_y() + sy as i32 * 16 + (i >> 8) as i32,
-                                    cz * 16 + ((i >> 4) & 15) as i32,
-                                ]);
+                                for i in 0..4096 {
+                                    positions.push([
+                                        cx * 16 + (i & 15) as i32,
+                                        chunk.min_y() + sy as i32 * 16 + (i >> 8) as i32,
+                                        cz * 16 + ((i >> 4) & 15) as i32,
+                                    ]);
+                                }
+                            }
+                        }
+                        None => {
+                            for i in 0..4096 {
+                                let id = section.get(i);
+                                if game.pack.assets.registry.state(BlockStateId(id))
+                                    .is_some_and(|state| state.name == "create:mechanical_bearing")
+                                {
+                                    positions.push([
+                                        cx * 16 + (i & 15) as i32,
+                                        chunk.min_y() + sy as i32 * 16 + (i >> 8) as i32,
+                                        cz * 16 + ((i >> 4) & 15) as i32,
+                                    ]);
+                                }
                             }
                         }
                     }
@@ -386,7 +385,8 @@ pub(super) fn tick_bearing_contraptions(game: &mut Game<'_>) {
             b.has_neighbor_signal(l, t, BlockPos::new(position[0], position[1], position[2]))
         });
         let key = (world_key.0.clone(), world_key.1.clone(), position);
-        let rising = POWERED.with(|map| map.borrow_mut().insert(key, powered).unwrap_or(false) == false && powered);
+        let was_powered = POWERED.with(|map| map.borrow_mut().insert(key, powered).unwrap_or(false));
+        let rising = powered && !was_powered;
         if rising {
             match commit_bearing_quarter_turn(game, position, 1) {
                 Ok(moved) => game.native_chat(&format!("Create bearing: moved {moved} blocks by 90 degrees")),
