@@ -159,6 +159,37 @@ pub(super) fn capture_bearing_preview(
         },
     ))
 }
+/// Errors produced while preparing a registry-backed bearing preview.
+pub(super) enum BearingPreviewError {
+    Capture(transmission::capture::CaptureError),
+    Plan(transmission::contraption::PlanError),
+}
+
+/// Build a registry-resolved one-step rotation preview. This intentionally
+/// does not inspect destination occupancy or mutate the world; it is not an
+/// authorization to commit the plan.
+pub(super) fn plan_bearing_preview(
+    game: &Game<'_>,
+    bearing_position: [i32; 3],
+    air_state_id: u32,
+    quarter_turns: i8,
+) -> Option<std::result::Result<Vec<transmission::contraption::PlannedBlock>, BearingPreviewError>> {
+    let mount = mechanical_bearing_mount(game, bearing_position)?;
+    let snapshots = match capture_bearing_preview(game, bearing_position, air_state_id)? {
+        Ok(blocks) => blocks,
+        Err(error) => return Some(Err(BearingPreviewError::Capture(error))),
+    };
+    let plan = machines::contraptions::plan_bearing_rotation(
+        &snapshots,
+        mount,
+        quarter_turns,
+        [0, 0, 0],
+        &std::collections::BTreeSet::new(),
+        |state_id, axis, turns| rotate_state_id(game, state_id, axis, turns),
+    ).map_err(BearingPreviewError::Plan);
+    Some(plan)
+}
+
 pub(super) fn remember_hit(hit: Option<&Hit>) {
     HIT_FACE.with(|f| f.set(hit.map(|h| (h.pos, face(h.face)))));
 }
