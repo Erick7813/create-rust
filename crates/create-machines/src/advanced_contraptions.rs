@@ -86,14 +86,15 @@ pub struct Attachment { pub a:Pos, pub b:Pos }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssemblyRules { pub max_blocks:usize, pub anchored:BTreeSet<Pos>, pub attachments:BTreeSet<Attachment>, pub movable:BTreeSet<Pos> }
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum AssemblyError { Empty, TooLarge, Anchored, Unmovable{position:Pos} }
+pub enum AssemblyError { Empty, TooLarge, Unmovable{position:Pos} }
 pub fn assemble_connected(seed:Pos,rules:&AssemblyRules)->Result<Vec<Pos>,AssemblyError>{
     if rules.max_blocks==0||!rules.movable.contains(&seed){return Err(AssemblyError::Empty);}
     let mut adj:BTreeMap<Pos,Vec<Pos>>=BTreeMap::new();
     for e in &rules.attachments{adj.entry(e.a).or_default().push(e.b);adj.entry(e.b).or_default().push(e.a);}
     let mut seen=BTreeSet::new();let mut q=std::collections::VecDeque::from([seed]);
     while let Some(p)=q.pop_front(){if !seen.insert(p){continue;}
-        if rules.anchored.contains(&p){return Err(AssemblyError::Anchored);}
+        // Create's movement-anchor cells terminate traversal and stay in place.
+        if rules.anchored.contains(&p){continue;}
         if !rules.movable.contains(&p){return Err(AssemblyError::Unmovable{position:p});}
         if seen.len()>rules.max_blocks{return Err(AssemblyError::TooLarge);}
         if let Some(ns)=adj.get(&p){q.extend(ns.iter().copied());}
@@ -141,7 +142,7 @@ pub fn validate_full_plan(plan:&FullTransferPlan)->Result<(),FullPlanError>{
         if be.snapshot.payload.len()>1_048_576{return Err(FullPlanError::PayloadTooLarge);}
         if !src.insert(be.source)||!dst.insert(be.destination){return Err(FullPlanError::DuplicateBlockEntity);}
         if be.snapshot.position!=be.source{return Err(FullPlanError::MissingBlockEntitySnapshot);}
-        if !plan.blocks.iter().any(|b|b.source==be.source){return Err(FullPlanError::BlockEntityOutsideStructure);}
+        if !plan.blocks.iter().any(|b|b.source==be.source&&b.destination==be.destination){return Err(FullPlanError::BlockEntityOutsideStructure);}
     }
     let mut ids=BTreeSet::new();
     for e in &plan.entities{
@@ -243,7 +244,7 @@ mod tests{
    assert_eq!(world.blocks.get(&source),Some(&5));assert!(!world.blocks.contains_key(&dest));assert_eq!(world.bes.get(&source).unwrap().payload,vec![1,2]);assert!(!world.bes.contains_key(&dest));
  }
  #[test]fn continuous_motion_interpolates(){let m=ContinuousMotion{pivot:[0.,0.,0.],axis:Axis::Y,start_angle:0.,angular_velocity:std::f64::consts::FRAC_PI_2,started_at:10.,duration:1.};assert!((m.angle_at(10.5).unwrap()-std::f64::consts::FRAC_PI_4).abs()<1e-9);assert!(m.finished(11.));let p=m.pose([1.,0.,0.],11.).unwrap();assert!(p[0].abs()<1e-9&&(p[2]+1.).abs()<1e-9);}
- #[test]fn assembly_obeys_glue_and_anchors(){let a=[0,0,0];let b=[1,0,0];let c=[2,0,0];let r=AssemblyRules{max_blocks:8,anchored:BTreeSet::new(),attachments:BTreeSet::from([Attachment{a,b},Attachment{a:b,b:c}]),movable:BTreeSet::from([a,b,c])};assert_eq!(assemble_connected(a,&r).unwrap(),vec![a,b,c]);let mut x=r.clone();x.anchored.insert(b);assert_eq!(assemble_connected(a,&x),Err(AssemblyError::Anchored));}
+ #[test]fn assembly_obeys_glue_and_anchors(){let a=[0,0,0];let b=[1,0,0];let c=[2,0,0];let r=AssemblyRules{max_blocks:8,anchored:BTreeSet::new(),attachments:BTreeSet::from([Attachment{a,b},Attachment{a:b,b:c}]),movable:BTreeSet::from([a,b,c])};assert_eq!(assemble_connected(a,&r).unwrap(),vec![a,b,c]);let mut x=r.clone();x.anchored.insert(b);assert_eq!(assemble_connected(a,&x).unwrap(),vec![a]);}
  #[test]fn piston_push_order_and_limits(){let line=vec![[1,0,0],[2,0,0],[3,0,0]];let p=plan_piston(&line,[1,0,0],PistonAction::Extend,12,|_|true).unwrap();assert_eq!(p.moved[0],([3,0,0],[4,0,0]));assert!(matches!(plan_piston(&line,[1,0,0],PistonAction::Extend,12,|p|p!=[2,0,0]),Err(PistonError::Immovable{..})));}
  #[test]fn entity_transform_moves_position_and_velocity(){let e=EntitySnapshot{id:"e".into(),type_id:"minecraft:item".into(),payload:vec![],position:[1.,0.,0.],velocity:[1.,0.,0.],yaw:0.,pitch:0.};let t=Transform{pivot:[0,0,0],translation:[0,0,0],axis:Axis::Y,quarter_turns:1};let r=transform_entity(&e,t,std::f64::consts::FRAC_PI_2).unwrap();assert!((r.position[2]+1.).abs()<1e-9&&(r.velocity[2]+1.).abs()<1e-9);}
 }
