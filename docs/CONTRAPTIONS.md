@@ -102,3 +102,24 @@ This is a reusable capture primitive, not yet a bearing hook. It does not
 decide the Create bearing's search direction, assembly boundary, anchor rules,
 or disassembly timing. Those must be implemented by the native adapter before
 the capture can be connected to `commit`.
+
+
+## Generic orientation transform
+
+The core crate now exposes `rotate_block_properties` for the property maps
+resolved from a registry state. It rotates `axis`, six-way `facing`, the
+16-step horizontal `rotation` value, left/right `hinge`, and cardinal
+connection keys using the same right-handed quarter-turn convention as the
+geometry planner.
+
+The helper returns `None` for malformed values and for the unsupported
+multi-axis `orientation` property. It also rejects rotating the 16-step
+horizontal rotation or hinge around X/Z, where this generic mapping is not
+sufficient. The native adapter should pass this helper through
+`plan_with_state_transform`, resolve the resulting property map with the
+registry's state lookup, and reject the whole operation if lookup fails.
+
+This is deliberately not a universal Minecraft state rotator. Block-specific
+properties such as stair shape, rail shape, door halves, wall connections,
+redstone shapes, and modded directional properties still need explicit
+handlers before those blocks can be admitted by the movable-state predicate.
