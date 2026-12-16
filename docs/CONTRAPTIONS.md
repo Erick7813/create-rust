@@ -1,8 +1,6 @@
 # Moving contraptions: implementation foundation
 
-This branch adds the first two engine-independent layers needed for Create-style
-moving structures. It does **not** yet make a bearing, piston, or elevator move
-blocks in a running Horizon world.
+This branch now includes a deliberately limited, server-side Mechanical Bearing implementation: a rising redstone edge captures a connected allowlisted structure, validates a 90-degree state/position plan, and commits the block-state move through Horizon's level API. It is not a full Create contraption implementation: pistons, continuous rotation, entity transport, arbitrary blocks and block-entity-bearing structures remain unsupported.
 
 ## Current code
 
@@ -20,7 +18,7 @@ blocks in a running Horizon world.
 
 ## Required native adapter
 
-The Horizon integration must still implement the following steps:
+The broader Horizon integration still needs the following steps:
 
 1. Find a bearing/piston assembly using a bounded scan over loaded chunks only.
    Reject unloaded chunk boundaries rather than loading chunks as a side effect.
@@ -77,10 +75,7 @@ rotation. A real contraption adapter should reuse those exact host-owned
 facilities on the authoritative server tick, not invent a separate world
 store or write chunk palettes directly.
 
-The current native runtime still does not assemble or move contraptions in a
-running world. This callback closes the state-rotation gap in the planner API;
-it is not a claim that the Horizon hook, block-entity migration or client
-synchronization is complete.
+The native runtime now performs discrete state-only bearing moves in the server tick for the explicit allowlist. The bearing remains stationary; one rising redstone edge rotates the captured structure by 90 degrees. Every source and destination is checked for block entities, build height and loaded chunks, and external destinations must be air. The commit uses Horizon's level mutation path. This is not continuous Create animation and does not move players, mobs or dropped items. Block-entity structures, pistons, scheduled-tick migration and full collision/neighbor parity remain outside this first safe implementation.
 
 
 ## Bounded structure capture
