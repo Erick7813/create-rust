@@ -18,6 +18,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
+      - name: Check generated native runtime
+        run: |
+          python tools/embed_runtime.py
+          git diff --exit-code -- native/mixins/create_preview_support/runtime.rs
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run workspace tests
