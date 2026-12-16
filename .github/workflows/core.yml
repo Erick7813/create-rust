@@ -9,6 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Generate native runtime and package mod
         run: |
+          python tools/build_native.py --output /tmp/create-preview-support.hnmod
           python - <<'PY'
           from pathlib import Path
           runtime = Path("native/mixins/create_preview_support/runtime.rs").read_text()
@@ -19,7 +20,6 @@ jobs:
           if missing:
               raise SystemExit(f"generated runtime missing markers: {missing}")
           PY
-          python tools/build_native.py --output /tmp/create-preview-support.hnmod
       - name: Install stable Rust
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
       - run: cargo +stable fmt --all
