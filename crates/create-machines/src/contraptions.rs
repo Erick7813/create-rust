@@ -10,6 +10,26 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::kinetics::{Pos, contraption::{MAX_CONTRAPTION_BLOCKS, PlannedBlock}};
 
+/// Conservative first-pass whitelist for bearing preview assembly.
+///
+/// These entries are deliberately limited to simple Create structural/kinetic
+/// blocks whose data is represented by their block state in this prototype.
+/// Unknown names are rejected; in particular, inventories, processing blocks,
+/// bearings, controllers and vanilla terrain are never swept into a structure.
+pub fn is_supported_bearing_block(name: &str) -> bool {
+    matches!(
+        name,
+        "create:shaft"
+            | "create:cogwheel"
+            | "create:large_cogwheel"
+            | "create:andesite_casing"
+            | "create:brass_casing"
+            | "create:copper_casing"
+            | "create:railway_casing"
+            | "create:industrial_iron_block"
+    )
+}
+
 /// Geometry resolved from a Create mechanical bearing block state.
 ///
 /// `facing` is supplied by the host after reading the registry property. The
