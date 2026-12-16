@@ -102,9 +102,11 @@ The machine layer now provides `BearingMount`, `bearing_mount`, and
 `capture_bearing`. The native runtime can resolve a
 `create:mechanical_bearing` state and its six-way `facing` property into a
 stationary pivot, a first candidate block position, and the corresponding
-rotation axis. Capture starts one block in that facing direction; the host
-predicate must reject the bearing itself and all unsupported states. The
-machine layer also exposes `plan_bearing_rotation`, which combines the captured
+rotation axis. The assumption that the registry `facing` points toward
+the structure is provisional and must be checked against the pinned Create
+behavior in-game before activation. Capture starts one block in that facing
+direction; the host predicate must reject the bearing itself and all unsupported
+states. The machine layer also exposes `plan_bearing_rotation`, which combines the captured
 snapshots with the bearing pivot and axis, then delegates all destination and
 state validation to the transmission planner.
 
