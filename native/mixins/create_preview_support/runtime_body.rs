@@ -57,6 +57,30 @@ fn read_axis(s: &horizon_world::chunk::BlockState) -> Axis {
     }
 }
 
+/// Resolve the stationary Create mechanical bearing and its adjacent
+/// structure seed. Activation/redstone state is intentionally checked by the
+/// future server-tick controller, not inferred here.
+pub(super) fn mechanical_bearing_mount(
+    game: &Game<'_>,
+    position: [i32; 3],
+) -> Option<machines::contraptions::BearingMount> {
+    let state_id = game.world.block(position[0], position[1], position[2]);
+    let state = game.pack.assets.registry.state(state_id)?;
+    if state.name != "create:mechanical_bearing" {
+        return None;
+    }
+    let facing = match state.properties.get("facing")?.as_str() {
+        "east" => Face::East,
+        "west" => Face::West,
+        "up" => Face::Up,
+        "down" => Face::Down,
+        "south" => Face::South,
+        "north" => Face::North,
+        _ => return None,
+    };
+    machines::contraptions::bearing_mount(Pos(position[0], position[1], position[2]), facing).ok()
+}
+
 /// Resolve a rotated registry state without mutating the world. Unsupported
 /// property combinations fail closed so the caller can reject assembly.
 pub(super) fn rotate_state_id(
