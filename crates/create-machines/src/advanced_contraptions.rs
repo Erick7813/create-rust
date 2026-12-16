@@ -146,10 +146,19 @@ pub fn commit_full(world:&mut impl FullContraptionWorld,plan:&FullTransferPlan,a
     }
     super::contraptions::commit(world,&plan.blocks,air).map_err(|e|FullCommitError::BlockCommit(format!("{e:?}")))?;
     let mut failure=None;
+    // Clear every source before restoring any destination, so swaps and
+    // overlapping contraptions cannot overwrite another source payload.
     for be in &plan.block_entities{
-        let moved=BlockEntitySnapshot{position:be.destination,..be.snapshot.clone()};
-        if let Err(reason)=world.set_block_entity(be.source,None).and_then(|_|world.set_block_entity(be.destination,Some(&moved))){
-            failure=Some(FullCommitError::BlockEntityWriteFailed{position:be.destination,reason});break;
+        if let Err(reason)=world.set_block_entity(be.source,None){
+            failure=Some(FullCommitError::BlockEntityWriteFailed{position:be.source,reason});break;
+        }
+    }
+    if failure.is_none(){
+        for be in &plan.block_entities{
+            let moved=BlockEntitySnapshot{position:be.destination,..be.snapshot.clone()};
+            if let Err(reason)=world.set_block_entity(be.destination,Some(&moved)){
+                failure=Some(FullCommitError::BlockEntityWriteFailed{position:be.destination,reason});break;
+            }
         }
     }
     if failure.is_none(){for e in &plan.entities{if let Err(reason)=world.set_entity(&e.after.id,&e.after){failure=Some(FullCommitError::EntityWriteFailed{id:e.after.id.clone(),reason});break;}}}
