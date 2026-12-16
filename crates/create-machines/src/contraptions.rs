@@ -65,6 +65,35 @@ pub fn bearing_mount(
     })
 }
 
+/// Build a complete rotation plan around a bearing's stationary pivot.
+///
+/// The state callback must resolve every rotated state through the host
+/// registry. No world writes occur here.
+pub fn plan_bearing_rotation(
+    blocks: &[super::kinetics::contraption::BlockSnapshot],
+    mount: BearingMount,
+    quarter_turns: i8,
+    translation: Pos,
+    occupied: &BTreeSet<Pos>,
+    rotate_state: impl FnMut(u32, super::kinetics::Axis, i8) -> Option<u32>,
+) -> Result<
+    Vec<PlannedBlock>,
+    super::kinetics::contraption::PlanError,
+> {
+    let transform = super::kinetics::contraption::Transform {
+        pivot: mount.bearing,
+        translation,
+        axis: mount.rotation_axis,
+        quarter_turns,
+    };
+    super::kinetics::contraption::plan_with_state_transform(
+        blocks,
+        transform,
+        occupied,
+        rotate_state,
+    )
+}
+
 /// Capture the connected structure adjacent to a resolved bearing mount.
 ///
 /// The host predicate must reject the bearing and every block whose entity or
