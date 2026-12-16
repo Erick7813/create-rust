@@ -16,6 +16,8 @@ def generate(root):
     native = root / 'native/mixins/create_preview_support'
     transmission = source(crates / 'create-transmission/src/lib.rs')
     transmission = inline(transmission, 'state', source(crates / 'create-transmission/src/state.rs').replace('use crate::{', 'use super::{'))
+    transmission = inline(transmission, 'contraption', source(crates / 'create-transmission/src/contraption.rs').replace('use crate::{', 'use super::{'))
+    transmission = inline(transmission, 'capture', source(crates / 'create-transmission/src/capture.rs').replace('use crate::Pos;', 'use super::Pos;'))
     transmission = inline(transmission, 'tests', source(crates / 'create-transmission/src/tests.rs'), public=False)
     recipes = source(crates / 'create-recipes/src/lib.rs')
     recipes = inline(recipes, 'containers', source(crates / 'create-recipes/src/containers.rs'), public=False)
@@ -23,7 +25,7 @@ def generate(root):
     recipes = inline(recipes, 'catalog', source(crates / 'create-recipes/src/catalog.rs').replace('use crate::{', 'use super::{'))
     recipes = inline(recipes, 'tests', source(crates / 'create-recipes/src/tests.rs'), public=False)
     machines = source(crates / 'create-machines/src/lib.rs')
-    for name in ['worldgen', 'transport', 'fluids', 'trees', 'tanks', 'placing', 'crafting', 'applying', 'assembly']:
+    for name in ['worldgen', 'transport', 'fluids', 'trees', 'tanks', 'placing', 'crafting', 'applying', 'assembly', 'contraptions']:
         machines = inline(machines, name, source(crates / f'create-machines/src/{name}.rs'))
     # A module alias is inherited by nested tests; rewriting relative paths
     # throughout a nested module would resolve differently under cfg(test).
