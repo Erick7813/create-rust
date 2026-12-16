@@ -94,12 +94,20 @@ pub(super) fn mechanical_bearing_mount(
 pub(super) fn rotate_state_id(
     game: &Game<'_>,
     state_id: BlockStateId,
-    axis: Axis,
+    axis: transmission::Axis,
     quarter_turns: i8,
 ) -> Option<BlockStateId> {
     let state = game.pack.assets.registry.state(state_id)?;
-    let properties =
-        kinetic::rotate_block_properties(&state.properties, axis, i32::from(quarter_turns))?;
+    let core_axis = match axis {
+        transmission::Axis::X => kinetic::Axis::X,
+        transmission::Axis::Y => kinetic::Axis::Y,
+        transmission::Axis::Z => kinetic::Axis::Z,
+    };
+    let properties = kinetic::rotate_block_properties(
+        &state.properties,
+        core_axis,
+        i32::from(quarter_turns),
+    )?;
     let descriptor = horizon_world::chunk::BlockState {
         name: state.name.clone(),
         properties,
