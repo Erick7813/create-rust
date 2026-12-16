@@ -454,4 +454,30 @@ mod tests {
             Err(CommitError::DuplicateDestination)
         );
     }
+    #[test]
+    fn bearing_whitelist_accepts_only_reviewed_state_only_blocks() {
+        for name in [
+            "create:shaft",
+            "create:cogwheel",
+            "create:large_cogwheel",
+            "create:andesite_casing",
+            "create:brass_casing",
+            "create:copper_casing",
+            "create:railway_casing",
+            "create:industrial_iron_block",
+        ] {
+            assert!(is_supported_bearing_block(name), "{name}");
+        }
+        for name in [
+            "minecraft:stone",
+            "create:mechanical_bearing",
+            "create:mechanical_press",
+            "create:deployer",
+            "create:basin",
+            "create:unknown_block",
+        ] {
+            assert!(!is_supported_bearing_block(name), "{name}");
+        }
+    }
+
 }
