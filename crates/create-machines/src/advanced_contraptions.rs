@@ -38,7 +38,14 @@ pub fn transform_entity(e:&EntitySnapshot,t:Transform,radians:f64)->Option<Entit
     out.position=[p[0]+v[0]+f64::from(t.translation[0]),p[1]+v[1]+f64::from(t.translation[1]),p[2]+v[2]+f64::from(t.translation[2])];
     out.velocity=velocity;
     if !out.yaw.is_finite()||!out.pitch.is_finite(){return None;}
-    if t.axis==Axis::Y { out.yaw=(out.yaw-radians.to_degrees() as f32).rem_euclid(360.0); }
+    // Rotate the complete look vector, not only yaw: X/Z-axis rotation also
+    // changes pitch, and leaving it untouched makes transported mobs face wrong.
+    let yaw=f64::from(e.yaw).to_radians();
+    let pitch=f64::from(e.pitch).to_radians();
+    let look=[-yaw.sin()*pitch.cos(),-pitch.sin(),yaw.cos()*pitch.cos()];
+    let look=rotate_vec3(look,t.axis,radians)?;
+    out.yaw=(-look[0]).atan2(look[2]).to_degrees() as f32;
+    out.pitch=(-look[1].clamp(-1.0,1.0)).asin().to_degrees() as f32;
     Some(out)
 }
 
