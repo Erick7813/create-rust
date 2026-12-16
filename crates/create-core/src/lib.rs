@@ -495,6 +495,52 @@ mod tests {
         assert_eq!(n.nodes[&Pos(0, 0, 0)].rpm, 16.0);
     }
     #[test]
+    fn block_properties_rotate_facing_axis_and_connections() {
+        let properties = BTreeMap::from([
+            ("axis".into(), "x".into()),
+            ("facing".into(), "south".into()),
+            ("north".into(), "false".into()),
+            ("east".into(), "true".into()),
+        ]);
+        let rotated = rotate_block_properties(&properties, Axis::Y, 1).unwrap();
+        assert_eq!(rotated["axis"], "z");
+        assert_eq!(rotated["facing"], "west");
+        assert_eq!(rotated["west"], "false");
+        assert_eq!(rotated["north"], "true");
+        assert!(!rotated.contains_key("east"));
+    }
+
+    #[test]
+    fn block_rotation_property_wraps_and_hinge_flips() {
+        let properties = BTreeMap::from([
+            ("rotation".into(), "14".into()),
+            ("hinge".into(), "left".into()),
+        ]);
+        let rotated = rotate_block_properties(&properties, Axis::Y, 1).unwrap();
+        assert_eq!(rotated["rotation"], "2");
+        assert_eq!(rotated["hinge"], "right");
+    }
+
+    #[test]
+    fn unsupported_orientation_values_fail_closed() {
+        let properties = BTreeMap::from([("facing".into(), "sideways".into())]);
+        assert_eq!(
+            rotate_block_properties(&properties, Axis::Y, 1),
+            None
+        );
+        let properties = BTreeMap::from([("orientation".into(), "up_north".into())]);
+        assert_eq!(
+            rotate_block_properties(&properties, Axis::Y, 1),
+            None
+        );
+        let properties = BTreeMap::from([("rotation".into(), "3".into())]);
+        assert_eq!(
+            rotate_block_properties(&properties, Axis::X, 1),
+            None
+        );
+    }
+
+    #[test]
     fn rotation_wraps_and_frame_duration_is_consistent() {
         let mut a = Network::default();
         a.nodes
