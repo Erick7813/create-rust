@@ -48,3 +48,36 @@ source-footprint reuse, stale source detection, destination obstruction,
 duplicate positions, coordinate overflow, and rollback after a simulated write
 failure. These tests validate the engine-independent layer only; they are not a
 substitute for compiling the Horizon native module or testing a world save.
+
+
+## Host block-state rotation
+
+The geometry planner now exposes `plan_with_state_transform`. It calls a host
+callback for every captured state with the original state ID, rotation axis and
+normalized quarter-turn count. The callback must return the registry state ID
+whose orientation properties match the new facing, or reject the entire plan.
+The plain `plan` entry point remains an identity-state convenience for
+translation and geometry-only tests.
+
+This separation is intentional: a numeric state ID has no universal rotation
+meaning. The Horizon adapter must resolve the ID through the pinned block
+registry, rotate supported properties (at minimum `axis`, `facing`,
+`rotation`, `hinge`, and directional connection properties where present),
+and resolve the resulting property map back to a valid state. Unknown or
+unsupported orientation combinations must fail preflight rather than silently
+placing sideways blocks.
+
+The pinned Horizon source exposes the server-side mutation path through the
+game's level operations; its lower-level `horizon_world::level::Behaviours`
+API documents that raw state writes also require the caller to maintain
+heightmaps, lighting, block entities and render data. The existing native
+runtime already uses `game.world.block`, `game.pack.assets.registry.state`,
+`game.with_props`, and `game.level_set` for ordinary placement and wrench
+rotation. A real contraption adapter should reuse those exact host-owned
+facilities on the authoritative server tick, not invent a separate world
+store or write chunk palettes directly.
+
+The current native runtime still does not assemble or move contraptions in a
+running world. This callback closes the state-rotation gap in the planner API;
+it is not a claim that the Horizon hook, block-entity migration or client
+synchronization is complete.
