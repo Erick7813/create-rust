@@ -56,6 +56,31 @@ impl ContinuousMotion {
     }
 }
 
+/// A saved Super Glue cuboid. Bounds are block-coordinate minima/maxima,
+/// inclusive, matching Create's entity AABB containing block centers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GlueVolume { pub min: Pos, pub max: Pos }
+impl GlueVolume {
+    pub fn contains(self, p: Pos) -> bool {
+        (0..3).all(|i| p[i] >= self.min[i] && p[i] <= self.max[i])
+    }
+    pub fn connects(self, a: Pos, b: Pos) -> bool {
+        self.contains(a) && self.contains(b)
+            && a.iter().zip(b).map(|(x,y)| (x-y).abs()).sum::<i32>() == 1
+    }
+}
+pub fn glue_volume_attachments(positions: &[Pos], volumes: &[GlueVolume]) -> BTreeSet<Attachment> {
+    let mut edges = BTreeSet::new();
+    for &a in positions {
+        for &b in positions {
+            if a < b && volumes.iter().any(|v| v.connects(a,b)) {
+                edges.insert(Attachment { a, b });
+            }
+        }
+    }
+    edges
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Attachment { pub a:Pos, pub b:Pos }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -176,6 +201,47 @@ pub fn commit_full(world:&mut impl FullContraptionWorld,plan:&FullTransferPlan,a
 #[cfg(test)]
 mod tests{
  use super::*;
+ #[derive(Default)]
+ struct FakeFullWorld {
+   blocks:BTreeMap<Pos,u32>, bes:BTreeMap<Pos,BlockEntitySnapshot>,
+   entities:BTreeMap<String,EntitySnapshot>, fail_be_once:bool,
+ }
+ impl super::super::contraptions::BlockWorld for FakeFullWorld {
+   fn get_block(&self,p:Pos)->Result<u32,String>{Ok(*self.blocks.get(&p).unwrap_or(&0))}
+   fn set_block(&mut self,p:Pos,s:u32)->Result<(),String>{if s==0{self.blocks.remove(&p);}else{self.blocks.insert(p,s);}Ok(())}
+ }
+ impl FullContraptionWorld for FakeFullWorld {
+   fn get_block_entity(&self,p:Pos)->Result<Option<BlockEntitySnapshot>,String>{Ok(self.bes.get(&p).cloned())}
+   fn set_block_entity(&mut self,p:Pos,v:Option<&BlockEntitySnapshot>)->Result<(),String>{
+     if self.fail_be_once && v.is_some() { self.fail_be_once=false; return Err("injected BE failure".into()); }
+     self.bes.remove(&p); if let Some(x)=v{self.bes.insert(p,x.clone());} Ok(())
+   }
+   fn get_entity(&self,id:&str)->Result<Option<EntitySnapshot>,String>{Ok(self.entities.get(id).cloned())}
+   fn set_entity(&mut self,id:&str,v:&EntitySnapshot)->Result<(),String>{self.entities.insert(id.into(),v.clone());Ok(())}
+ }
+ #[test]fn glue_volume_only_connects_adjacent_cells_inside_box(){
+   let v=GlueVolume{min:[0,0,0],max:[2,1,0]};
+   assert!(v.connects([0,0,0],[1,0,0]));
+   assert!(!v.connects([0,0,0],[2,0,0]));
+   assert_eq!(glue_volume_attachments(&[[0,0,0],[1,0,0],[2,0,0]],&[v]).len(),2);
+ }
+ #[test]fn full_transaction_moves_inventory_payload_and_entity(){
+   let source=[0,0,0];let dest=[1,0,0];
+   let be=BlockEntitySnapshot{position:source,type_id:"test:chest".into(),payload:vec![7,8,9]};
+   let entity=EntitySnapshot{id:"item-1".into(),type_id:"minecraft:item".into(),payload:vec![4],position:[0.5,0.5,0.5],velocity:[0.,0.,0.],yaw:0.,pitch:0.};
+   let moved=EntitySnapshot{position:[1.5,0.5,0.5],..entity.clone()};
+   let mut world=FakeFullWorld::default();world.blocks.insert(source,5);world.bes.insert(source,be.clone());world.entities.insert(entity.id.clone(),entity.clone());
+   let plan=FullTransferPlan{blocks:vec![PlannedBlock{source,destination:dest,state_id:5}],block_entities:vec![PlannedBlockEntity{source,destination:dest,snapshot:be}],entities:vec![PlannedEntity{before:entity,after:moved.clone()}]};
+   commit_full(&mut world,&plan,0).unwrap();
+   assert!(!world.bes.contains_key(&source));assert_eq!(world.bes.get(&dest).unwrap().payload,vec![7,8,9]);assert_eq!(world.entities.get("item-1"),Some(&moved));assert_eq!(world.blocks.get(&dest),Some(&5));
+ }
+ #[test]fn full_transaction_rolls_back_states_and_payloads_after_be_failure(){
+   let source=[0,0,0];let dest=[1,0,0];let be=BlockEntitySnapshot{position:source,type_id:"test:chest".into(),payload:vec![1,2]};
+   let mut world=FakeFullWorld::default();world.blocks.insert(source,5);world.bes.insert(source,be.clone());world.fail_be_once=true;
+   let plan=FullTransferPlan{blocks:vec![PlannedBlock{source,destination:dest,state_id:5}],block_entities:vec![PlannedBlockEntity{source,destination:dest,snapshot:be}],entities:vec![]};
+   assert!(matches!(commit_full(&mut world,&plan,0),Err(FullCommitError::BlockEntityWriteFailed{..})));
+   assert_eq!(world.blocks.get(&source),Some(&5));assert!(!world.blocks.contains_key(&dest));assert_eq!(world.bes.get(&source).unwrap().payload,vec![1,2]);assert!(!world.bes.contains_key(&dest));
+ }
  #[test]fn continuous_motion_interpolates(){let m=ContinuousMotion{pivot:[0.,0.,0.],axis:Axis::Y,start_angle:0.,angular_velocity:std::f64::consts::FRAC_PI_2,started_at:10.,duration:1.};assert!((m.angle_at(10.5).unwrap()-std::f64::consts::FRAC_PI_4).abs()<1e-9);assert!(m.finished(11.));let p=m.pose([1.,0.,0.],11.).unwrap();assert!(p[0].abs()<1e-9&&(p[2]+1.).abs()<1e-9);}
  #[test]fn assembly_obeys_glue_and_anchors(){let a=[0,0,0];let b=[1,0,0];let c=[2,0,0];let r=AssemblyRules{max_blocks:8,anchored:BTreeSet::new(),attachments:BTreeSet::from([Attachment{a,b},Attachment{a:b,b:c}]),movable:BTreeSet::from([a,b,c])};assert_eq!(assemble_connected(a,&r).unwrap(),vec![a,b,c]);let mut x=r.clone();x.anchored.insert(b);assert_eq!(assemble_connected(a,&x),Err(AssemblyError::Anchored));}
  #[test]fn piston_push_order_and_limits(){let line=vec![[1,0,0],[2,0,0],[3,0,0]];let p=plan_piston(&line,[1,0,0],PistonAction::Extend,12,|_|true).unwrap();assert_eq!(p.moved[0],([3,0,0],[4,0,0]));assert!(matches!(plan_piston(&line,[1,0,0],PistonAction::Extend,12,|p|p!=[2,0,0]),Err(PistonError::Immovable{..})));}
