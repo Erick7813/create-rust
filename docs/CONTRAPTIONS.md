@@ -96,7 +96,12 @@ The unloaded-frontier rule is deliberately conservative. It prevents a
 bearing near a chunk boundary from silently assembling only the portion that
 happens to be loaded. The host predicate must exclude the bearing itself,
 block entities that are not yet serializable, protected/immovable blocks,
-fluids and any state whose orientation or behavior cannot be preserved.
+fluids and any state whose orientation or behavior cannot be preserved. The
+native preview now uses an explicit allowlist (`is_supported_bearing_block`)
+for a small set of Create shafts, cogwheels and casings. Vanilla terrain,
+unknown Create blocks, inventories and processing machines are rejected.
+This intentionally limits the first preview to avoid sweeping an entire
+connected wall or terrain mass into a contraption.
 
 The machine layer now provides `BearingMount`, `bearing_mount`, and
 `capture_bearing`. The native runtime can resolve a
@@ -114,7 +119,7 @@ This is still a preparation layer, not an active bearing controller. It does
 not check redstone/engagement, determine the complete Create assembly boundary
 or anchor rules, preserve block entities, animate the structure, or schedule
 disassembly. It deliberately does not call `commit` from the tick hook. Those
-steps still require a verified assembly boundary, a conservative movable-state whitelist, a safe block-entity migration path, and server-tick integration. A read-only Horizon adapter now checks `game.world.chunks` before reading `game.world.block`; it reports absent chunks as unavailable rather than treating them as air. `capture_bearing_preview` wires this adapter to `capture_bearing` but deliberately performs no world writes. Its host-supplied `can_move` predicate remains responsible for rejecting unsupported states.
+steps still require a verified assembly boundary, a conservative movable-state whitelist, a safe block-entity migration path, and server-tick integration. A read-only Horizon adapter now checks `game.world.chunks` before reading `game.world.block`; it reports absent chunks as unavailable rather than treating them as air. `capture_bearing_preview` wires this adapter to `capture_bearing` but deliberately performs no world writes. Its host predicate is now the explicit state-name allowlist, and it additionally rejects states that cannot be resolved after a test rotation around the vertical axis. This remains a deliberately small preview whitelist, not Create's complete movable-block rules.
 
 
 ## Generic orientation transform
