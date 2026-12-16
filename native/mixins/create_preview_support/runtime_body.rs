@@ -93,11 +93,11 @@ pub(super) fn mechanical_bearing_mount(
 /// property combinations fail closed so the caller can reject assembly.
 pub(super) fn rotate_state_id(
     game: &Game<'_>,
-    state_id: BlockStateId,
+    state_id: u32,
     axis: transmission::Axis,
     quarter_turns: i8,
-) -> Option<BlockStateId> {
-    let state = game.pack.assets.registry.state(state_id)?;
+) -> Option<u32> {
+    let state = game.pack.assets.registry.state(BlockStateId(state_id))?;
     let core_axis = match axis {
         transmission::Axis::X => kinetic::Axis::X,
         transmission::Axis::Y => kinetic::Axis::Y,
@@ -112,7 +112,7 @@ pub(super) fn rotate_state_id(
         name: state.name.clone(),
         properties,
     };
-    game.pack.assets.registry.resolve(&descriptor).ok()
+    game.pack.assets.registry.resolve(&descriptor).ok().map(|id| id.0)
 }
 pub(super) fn remember_hit(hit: Option<&Hit>) {
     HIT_FACE.with(|f| f.set(hit.map(|h| (h.pos, face(h.face)))));
