@@ -160,6 +160,7 @@ pub(super) fn capture_bearing_preview(
     ))
 }
 /// Errors produced while preparing a registry-backed bearing preview.
+#[derive(Debug)]
 pub(super) enum BearingPreviewError {
     Capture(transmission::capture::CaptureError),
     Plan(transmission::contraption::PlanError),
@@ -272,8 +273,6 @@ pub(super) fn commit_bearing_quarter_turn(
             transmission::contraption::PlanError::Empty,
         )))?
         .map_err(BearingCommitError::Preview)?;
-    let sources: std::collections::BTreeSet<[i32; 3]> =
-        plan.iter().map(|block| block.source).collect();
     for block in &plan {
         for position in [block.source, block.destination] {
             if position[1] < game.world.shape.min_y || position[1] >= game.world.shape.max_y() {
@@ -292,7 +291,6 @@ pub(super) fn commit_bearing_quarter_turn(
     let mut world = HorizonContraptionWorld { game };
     machines::contraptions::commit(&mut world, &plan, air)
         .map_err(BearingCommitError::Commit)?;
-    let _ = sources;
     Ok(count)
 }
 
