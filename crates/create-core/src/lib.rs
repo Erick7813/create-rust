@@ -318,7 +318,7 @@ pub fn rotate_block_properties(
         }
         result.insert(
             "rotation".into(),
-            ((rotation + turns * 4).rem_euclid(16)).to_string(),
+            ((rotation - turns * 4).rem_euclid(16)).to_string(),
         );
     }
 
@@ -504,7 +504,7 @@ mod tests {
         ]);
         let rotated = rotate_block_properties(&properties, Axis::Y, 1).unwrap();
         assert_eq!(rotated["axis"], "z");
-        assert_eq!(rotated["facing"], "west");
+        assert_eq!(rotated["facing"], "east");
         assert_eq!(rotated["west"], "false");
         assert_eq!(rotated["north"], "true");
         assert!(!rotated.contains_key("east"));
@@ -517,7 +517,7 @@ mod tests {
             ("hinge".into(), "left".into()),
         ]);
         let rotated = rotate_block_properties(&properties, Axis::Y, 1).unwrap();
-        assert_eq!(rotated["rotation"], "2");
+        assert_eq!(rotated["rotation"], "10");
         assert_eq!(rotated["hinge"], "right");
     }
 
