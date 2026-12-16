@@ -456,8 +456,6 @@ mod tests {
     }
     #[test]
     fn bearing_capture_plan_and_commit_move_only_the_connected_structure() {
-        use super::super::kinetics::contraption::BlockSnapshot;
-
         let mount = bearing_mount([0, 0, 0], BearingFacing::East).unwrap();
         let mut world = FakeWorld::default();
         world.blocks.insert([0, 0, 0], 90); // stationary bearing
