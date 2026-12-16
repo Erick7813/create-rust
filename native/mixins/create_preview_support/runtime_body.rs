@@ -163,11 +163,12 @@ pub(super) fn capture_bearing_preview(
 pub(super) enum BearingPreviewError {
     Capture(transmission::capture::CaptureError),
     Plan(transmission::contraption::PlanError),
+    DestinationChunkUnloaded { position: [i32; 3] },
 }
 
-/// Build a registry-resolved one-step rotation preview. This intentionally
-/// does not inspect destination occupancy or mutate the world; it is not an
-/// authorization to commit the plan.
+/// Build a registry-resolved one-step rotation preview. Every destination
+/// outside the source footprint must be in a loaded chunk and currently air.
+/// This does not mutate the world or authorize a later commit.
 pub(super) fn plan_bearing_preview(
     game: &Game<'_>,
     bearing_position: [i32; 3],
@@ -179,15 +180,41 @@ pub(super) fn plan_bearing_preview(
         Ok(blocks) => blocks,
         Err(error) => return Some(Err(BearingPreviewError::Capture(error))),
     };
-    let plan = machines::contraptions::plan_bearing_rotation(
+    let plan = match machines::contraptions::plan_bearing_rotation(
         &snapshots,
         mount,
         quarter_turns,
         [0, 0, 0],
         &std::collections::BTreeSet::new(),
         |state_id, axis, turns| rotate_state_id(game, state_id, axis, turns),
-    ).map_err(BearingPreviewError::Plan);
-    Some(plan)
+    ) {
+        Ok(plan) => plan,
+        Err(error) => return Some(Err(BearingPreviewError::Plan(error))),
+    };
+
+    let sources: std::collections::BTreeSet<[i32; 3]> =
+        snapshots.iter().map(|block| block.position).collect();
+    for block in &plan {
+        if sources.contains(&block.destination) {
+            continue;
+        }
+        let chunk_key = (block.destination[0] >> 4, block.destination[2] >> 4);
+        if !game.world.chunks.contains_key(&chunk_key) {
+            return Some(Err(BearingPreviewError::DestinationChunkUnloaded {
+                position: block.destination,
+            }));
+        }
+        if game.world.block(
+            block.destination[0],
+            block.destination[1],
+            block.destination[2],
+        ).0 != air_state_id {
+            return Some(Err(BearingPreviewError::Plan(
+                transmission::contraption::PlanError::Obstructed,
+            )));
+        }
+    }
+    Some(Ok(plan))
 }
 
 pub(super) fn remember_hit(hit: Option<&Hit>) {
