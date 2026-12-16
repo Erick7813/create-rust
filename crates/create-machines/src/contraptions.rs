@@ -455,6 +455,36 @@ mod tests {
         );
     }
     #[test]
+    fn bearing_capture_plan_and_commit_move_only_the_connected_structure() {
+        use super::super::kinetics::contraption::BlockSnapshot;
+
+        let mount = bearing_mount([0, 0, 0], BearingFacing::East).unwrap();
+        let mut world = FakeWorld::default();
+        world.blocks.insert([0, 0, 0], 90); // stationary bearing
+        world.blocks.insert([1, 0, 0], 11); // seed on the bearing axis
+        world.blocks.insert([1, 1, 0], 12); // rotates around the bearing
+        world.blocks.insert([8, 0, 0], 77); // disconnected structure
+
+        let captured = capture_bearing(&world, mount, 0, |state| state == 11 || state == 12).unwrap();
+        assert_eq!(captured.len(), 2);
+        let plan = plan_bearing_rotation(
+            &captured,
+            mount,
+            1,
+            [0, 0, 0],
+            &BTreeSet::new(),
+            |state, _, _| Some(state),
+        ).unwrap();
+
+        commit(&mut world, &plan, 0).unwrap();
+        assert_eq!(world.blocks.get(&[0, 0, 0]), Some(&90));
+        assert_eq!(world.blocks.get(&[1, 0, 0]), Some(&11));
+        assert_eq!(world.blocks.get(&[1, 0, 1]), Some(&12));
+        assert_eq!(world.blocks.get(&[8, 0, 0]), Some(&77));
+        assert_eq!(world.blocks.get(&[1, 1, 0]), None);
+    }
+
+    #[test]
     fn bearing_whitelist_accepts_only_reviewed_state_only_blocks() {
         for name in [
             "create:shaft",
