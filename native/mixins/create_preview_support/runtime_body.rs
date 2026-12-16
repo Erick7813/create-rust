@@ -78,6 +78,14 @@ pub(super) fn mechanical_bearing_mount(
         "north" => Face::North,
         _ => return None,
     };
+    let facing = match facing {
+        Face::East => machines::contraptions::BearingFacing::East,
+        Face::West => machines::contraptions::BearingFacing::West,
+        Face::Up => machines::contraptions::BearingFacing::Up,
+        Face::Down => machines::contraptions::BearingFacing::Down,
+        Face::South => machines::contraptions::BearingFacing::South,
+        Face::North => machines::contraptions::BearingFacing::North,
+    };
     machines::contraptions::bearing_mount(position, facing).ok()
 }
 
