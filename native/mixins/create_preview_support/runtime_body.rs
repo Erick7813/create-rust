@@ -78,7 +78,7 @@ pub(super) fn mechanical_bearing_mount(
         "north" => Face::North,
         _ => return None,
     };
-    machines::contraptions::bearing_mount(Pos(position[0], position[1], position[2]), facing).ok()
+    machines::contraptions::bearing_mount(position, facing).ok()
 }
 
 /// Resolve a rotated registry state without mutating the world. Unsupported
