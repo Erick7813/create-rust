@@ -25,7 +25,7 @@ These are implemented code paths, not claims of in-game validation or exact Java
 | Fluid pipe, mechanical pump | Signed RPM routes across loaded branches, 16 steps/256 nodes, one shared budget; renewable-water intakes | Original arm geometry, pressure, valves, finite-fluid extraction, pump-series propagation |
 | Spout, item drain | Spout inventory/depot/belt filling, proper water bottles, five generic bucket types; inventory/top-surface draining | Arbitrary potion conversion and original fluid rendering |
 | Flat belt | Real dropped-item movement; straight shaft coupling; reversal/stalls; connector placement | Slopes, junctions, covers, entity transport and belt-surface animation |
-| Moving contraptions | Engine-independent bounded transform planner and transactional block-state relocation API with preflight checks and best-effort rollback | Horizon world adapter, bearing/piston assembly detection, block entities/inventories, neighbor updates, entity movement, collision and client synchronization |
+| Moving contraptions | Engine-independent bounded transform planner, host callback for rotating block-state properties, and transactional block-state relocation API with preflight checks and best-effort rollback | Horizon world adapter, bearing/piston assembly detection, registry-backed state rotation implementation, block entities/inventories, neighbor updates, entity movement, collision and client synchronization |
 | Andesite/brass funnel | Import/export, redstone pause, amounts, brass item-ID filter, machine slot rules | Smart filter lists, NBT matching, full original model states and side rules |
 | Chute | Vertical inventory transfers, falling-stack capture and one-item discharge into air/water/flat belts; component-safe snapshots | Original smart chutes, filters and entity rendering through chute |
 | Hoppers | Machine top-row insertion/middle-row extraction | Original side-specific automation rules |
@@ -37,6 +37,6 @@ These are implemented code paths, not claims of in-game validation or exact Java
 
 Ordinary recipe simulation includes 415 active entries (338 imported recipes plus 11 generic container operations and 66 authored wood-cutting recipes). The adapter only considers recipes whose item outputs exist in the host registry, so uninstalled decorative outputs cannot consume inputs or block supported recipes. The tag matcher, work durations, chances and machine inventories are prototype rules rather than exact Create behavior. Content crafting/smelting uses the engine data pack path.
 
-Sloped/branched belts, tunnels, other sequenced assembly recipes/step types, schematics, moving contraptions, bearings, pistons, elevators, trains and most of Create's decorative/content catalogue are not implemented. They require substantial further work.
+Sloped/branched belts, tunnels, other sequenced assembly recipes/step types, schematics, in-world moving contraptions, bearings, pistons, elevators, trains and most of Create's decorative/content catalogue are not implemented. The contraption code is currently a tested-by-design foundation, not a working in-game feature. They require substantial further work.
 
 Precision assembly is a separate ordered recipe path, outside the 415 ordinary entries. See SEQUENCED_ASSEMBLY.md.
