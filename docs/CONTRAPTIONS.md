@@ -114,8 +114,7 @@ This is still a preparation layer, not an active bearing controller. It does
 not check redstone/engagement, determine the complete Create assembly boundary
 or anchor rules, preserve block entities, animate the structure, or schedule
 disassembly. It deliberately does not call `commit` from the tick hook. Those
-steps require a verified loaded-chunk read adapter and a safe block-entity
-migration path.
+steps still require a verified assembly boundary, a conservative movable-state whitelist, a safe block-entity migration path, and server-tick integration. A read-only Horizon adapter now checks `game.world.chunks` before reading `game.world.block`; it reports absent chunks as unavailable rather than treating them as air. `capture_bearing_preview` wires this adapter to `capture_bearing` but deliberately performs no world writes. Its host-supplied `can_move` predicate remains responsible for rejecting unsupported states.
 
 
 ## Generic orientation transform
